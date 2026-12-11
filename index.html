@@ -12,8 +12,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="MISS NERMEEN">
-    <link rel="icon" type="image/png" href="./icons/favicon-64.png">
-    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" href="./favicon-64.png">
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png">
     <!-- Cloud & PWA Engine -->
     <script src="./config.js"></script>
     <script src="./cloud-sync.js"></script>
@@ -152,7 +152,7 @@
     <div id="pwa-install-banner" class="hidden bg-gradient-to-r from-indigo-900 via-slate-900 to-emerald-900 text-white px-4 py-2.5 border-b border-indigo-700/40 no-print">
         <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex items-center gap-2.5">
-                <img src="./icons/icon-192.png" alt="App Icon" class="w-8 h-8 rounded-xl shadow border border-white/20 shrink-0">
+                <img src="./icon-192.png" alt="App Icon" class="w-8 h-8 rounded-xl shadow border border-white/20 shrink-0">
                 <div>
                     <div class="font-extrabold text-white">ثبّت منصة MISS/ NERMEEN SAAD كتطبيق على موبايلك</div>
                     <div class="text-[11px] text-slate-300">اختصار مباشر على الشاشة الرئيسية • فتح سريع كبرنامج مستقل</div>
@@ -189,7 +189,7 @@
                         </div>
                     </div>
 
-                    <button type="button" onclick="resetDemoData()" title="استعادة البيانات الافتراضية" class="lg:hidden text-xs text-slate-500 hover:text-indigo-600 bg-slate-100 p-2 rounded-lg">
+                    <button type="button" onclick="resetDemoData()" title="استعادة البيانات الافتراضية" class="teacher-only hidden lg:hidden text-xs text-slate-500 hover:text-indigo-600 bg-slate-100 p-2 rounded-lg">
                         <i class="fa-solid fa-rotate-right"></i>
                     </button>
                 </div>
@@ -1141,21 +1141,21 @@
                     <i class="fa-solid fa-user-shield"></i>
                 </div>
                 <h3 class="text-xl font-black mt-1">لوحة تحكم MISS/ NERMEEN SAAD</h3>
-                <p class="text-xs text-slate-300 mt-1">أدخلي بيانات الأدمن السرية (nermeen / NS2026)</p>
+                <p class="text-xs text-slate-300 mt-1">منطقة محمية — أدخلي اسم المستخدم وكلمة المرور السرية</p>
             </div>
 
-            <form id="form-teacher-secret-login" onsubmit="handleTeacherSecretLogin(event)" class="p-6 space-y-4">
+            <form id="form-teacher-secret-login" autocomplete="off" onsubmit="handleTeacherSecretLogin(event)" class="p-6 space-y-4">
                 <div id="teacher-auth-error" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold">
                     بيانات دخول الأدمن غير صحيحة!
                 </div>
                 <div>
                     <label class="block text-xs font-extrabold text-slate-700 mb-1.5">اسم مستخدم الأدمن:</label>
-                    <input type="text" id="admin-secret-user" required value="nermeen" class="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono font-bold">
+                    <input type="text" id="admin-secret-user" required autocomplete="off" placeholder="أدخل اسم المستخدم" class="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono font-bold">
                 </div>
                 <div>
                     <label class="block text-xs font-extrabold text-slate-700 mb-1.5">كلمة المرور السرية:</label>
                     <div class="relative">
-                        <input type="password" id="admin-secret-pass" required value="NS2026" class="w-full p-3 pl-10 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono font-bold">
+                        <input type="password" id="admin-secret-pass" required autocomplete="new-password" placeholder="أدخل كلمة المرور السرية" class="w-full p-3 pl-10 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono font-bold">
                         <button type="button" onclick="toggleAdminPassVisibility()" class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
                             <i id="admin-pass-eye" class="fa-solid fa-eye"></i>
                         </button>
@@ -1684,7 +1684,7 @@
         <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden fade-in">
             <div class="p-5 bg-gradient-to-r from-emerald-600 to-teal-700 text-white flex items-center justify-between">
                 <div class="flex items-center gap-3">
-                    <img src="./icons/icon-192.png" alt="App Icon" class="w-10 h-10 rounded-xl border border-white/30 shadow">
+                    <img src="./icon-192.png" alt="App Icon" class="w-10 h-10 rounded-xl border border-white/30 shadow">
                     <div>
                         <h3 class="text-base sm:text-lg font-black">تثبيت المنصة كتطبيق على الموبايل</h3>
                         <p class="text-[11px] text-emerald-100">اختصار مباشر على الشاشة الرئيسية كبرنامج مستقل</p>
@@ -1830,7 +1830,7 @@
                 </div>
             </div>
             <div class="flex items-center gap-3">
-                <button type="button" onclick="resetDemoData()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">
+                <button type="button" onclick="resetDemoData()" class="teacher-only hidden px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">
                     <i class="fa-solid fa-rotate-right ml-1"></i>استعادة البيانات الافتراضية
                 </button>
             </div>
@@ -3266,7 +3266,17 @@
             } else {
                 const errBox = document.getElementById('teacher-auth-error');
                 if (errBox) errBox.classList.add('hidden');
+                const userEl = document.getElementById('admin-secret-user');
+                const passEl = document.getElementById('admin-secret-pass');
+                const eyeIcon = document.getElementById('admin-pass-eye');
+                if (userEl) userEl.value = '';
+                if (passEl) {
+                    passEl.value = '';
+                    passEl.type = 'password';
+                }
+                if (eyeIcon) eyeIcon.className = 'fa-solid fa-eye';
                 document.getElementById('modal-teacher-auth').classList.remove('hidden');
+                if (userEl) setTimeout(() => userEl.focus(), 50);
             }
         }
 
@@ -3285,17 +3295,22 @@
 
         function handleTeacherSecretLogin(e) {
             e.preventDefault();
-            const userInp = document.getElementById('admin-secret-user').value.trim().toLowerCase();
-            const passInp = document.getElementById('admin-secret-pass').value.trim();
+            const userEl = document.getElementById('admin-secret-user');
+            const passEl = document.getElementById('admin-secret-pass');
+            const userInp = userEl.value.trim().toLowerCase();
+            const passInp = passEl.value.trim();
             const errBox = document.getElementById('teacher-auth-error');
 
             if (userInp === state.adminCredentials.username.toLowerCase() && passInp === state.adminCredentials.password) {
                 state.isTeacherAuthenticated = true;
+                userEl.value = '';
+                passEl.value = '';
                 if (errBox) errBox.classList.add('hidden');
                 closeModal('modal-teacher-auth');
                 setRole('teacher', { name: 'MISS/ NERMEEN SAAD', role: 'teacher' });
                 showToast('مرحباً بكِ MISS/ NERMEEN SAAD في لوحة تحكم الأدمن!', 'emerald');
             } else {
+                passEl.value = '';
                 if (errBox) errBox.classList.remove('hidden');
                 showToast('بيانات دخول الأدمن غير صحيحة!', 'rose');
             }

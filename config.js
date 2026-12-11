@@ -9,12 +9,12 @@
  * ونسخ رابط المشاركة المربوط بالسحابة للطلبة.
  */
 window.PLATFORM_CLOUD_CONFIG = {
-  // ضع رابط Google Apps Script Web App هنا بعد خطوة النشر (تستغرق دقيقتين)
+  // رابط Google Apps Script Web App الخاص بالمنصة (مربوط تلقائياً لكل الأجهزة)
   scriptUrl: 'https://script.google.com/macros/s/AKfycbwYaCT4XG0sjPx7_BEMxDwCzharn3u6cq99IV40HzVFlRtH5_GY80Vj6C1SiLDjdt88/exec',
 
   // مفتاح حماية اختياري (يجب أن يطابق PLATFORM_API_KEY داخل Code.gs إن تم تفعيله)
   apiKey: '',
 
-  // فترة المزامنة التلقائية بالمللي ثانية (15000 = كل 15 ثانية)
-  pollIntervalMs: 15000
+  // فترة المزامنة التلقائية بالمللي ثانية (8000 = كل 8 ثواني لسرعة ظهور التعديلات على كل الأجهزة)
+  pollIntervalMs: 8000
 };
