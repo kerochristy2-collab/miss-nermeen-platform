@@ -75,9 +75,30 @@
             font-family: 'Courier New', Courier, monospace;
             font-weight: 700;
         }
+        .protected-content {
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+        #print-blocked-notice {
+            display: none;
+        }
         @media print {
             .no-print {
                 display: none !important;
+            }
+            body.content-protected #view-curriculum,
+            body.content-protected #view-pdfs,
+            body.content-protected #view-videos,
+            body.content-protected #view-exams,
+            body.content-protected #modal-content-viewer,
+            body.content-protected #modal-pdf-viewer,
+            body.content-protected #modal-video-player,
+            body.content-protected #modal-quiz-engine {
+                display: none !important;
+            }
+            body.content-protected #print-blocked-notice {
+                display: block !important;
             }
             body {
                 background: white !important;
@@ -117,10 +138,10 @@
 
                 <div class="flex items-center gap-2 bg-slate-800/90 px-3 py-1 rounded-xl border border-slate-700">
                     <i class="fa-solid fa-circle-user text-emerald-400"></i>
-                    <span id="current-user-display" class="text-xs font-bold text-slate-200">طالب: مينا صموئيل جرجس</span>
-                    <button type="button" id="current-user-code-pill" onclick="copyCurrentStudentCode()" title="اضغط لنسخ كود الطالب" class="px-2 py-0.5 rounded-md bg-indigo-500/30 hover:bg-indigo-500/50 border border-indigo-400/40 text-amber-300 font-mono text-[11px] font-black transition flex items-center gap-1">
+                    <span id="current-user-display" class="text-xs font-bold text-slate-200">زائر — يرجى تسجيل الدخول</span>
+                    <button type="button" id="current-user-code-pill" onclick="copyCurrentStudentCode()" title="اضغط لنسخ كود الطالب" class="hidden px-2 py-0.5 rounded-md bg-indigo-500/30 hover:bg-indigo-500/50 border border-indigo-400/40 text-amber-300 font-mono text-[11px] font-black transition flex items-center gap-1">
                         <i class="fa-solid fa-hashtag text-[9px]"></i>
-                        <span id="current-user-code-text">ST-101</span>
+                        <span id="current-user-code-text"></span>
                     </button>
                     <button type="button" onclick="openAuthModal('login')" class="text-[11px] font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950 px-2.5 py-0.5 rounded-lg transition">
                         <i class="fa-solid fa-right-to-bracket ml-1"></i>دخول / تسجيل / استعادة كلمة السر
@@ -412,6 +433,9 @@
 
     <!-- Main Content Area -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div id="print-blocked-notice" class="p-8 border-2 border-rose-500 rounded-2xl text-center bg-rose-50 text-rose-900 font-black text-lg">
+            ممنوع طباعة أو حفظ أو تحميل أي مادة علمية من منصة MISS/ NERMEEN SAAD بدون تصريح مباشر من الأدمن.
+        </div>
 
         <!-- ========================================================== -->
         <!-- TAB 1: CURRICULUM SHORTCUTS & REVIEWS                      -->
@@ -947,20 +971,6 @@
                     <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md transition">
                         <i class="fa-solid fa-right-to-bracket ml-1"></i>تسجيل الدخول
                     </button>
-
-                    <div class="pt-3 border-t border-slate-200">
-                        <span class="block text-[11px] font-extrabold text-slate-500 mb-2">حسابات تجريبية مفعّلة:</span>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            <button type="button" onclick="quickLoginDemo('student')" class="p-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-user-graduate"></i>
-                                <span>دخول كطالب (مينا - ST-101)</span>
-                            </button>
-                            <button type="button" onclick="quickLoginDemo('parent')" class="p-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-users"></i>
-                                <span>دخول كولي أمر (مربوط بـ ST-101)</span>
-                            </button>
-                        </div>
-                    </div>
                 </form>
 
                 <!-- TAB B: Register New Account Form -->
@@ -987,13 +997,13 @@
 
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">الاسم بالكامل:</label>
-                        <input type="text" id="reg-name" required placeholder="مثال: بيشوي مجدي عزيز" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold">
+                        <input type="text" id="reg-name" required placeholder="أدخل الاسم الثلاثي بالكامل" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold">
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1">اسم المستخدم:</label>
-                            <input type="text" id="reg-username" required placeholder="مثال: bishoy1" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-bold">
+                            <input type="text" id="reg-username" required placeholder="مثال: ahmed2026" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-bold">
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1">كلمة المرور:</label>
@@ -1013,14 +1023,14 @@
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">رقم هاتف ولي الأمر:</label>
-                                <input type="text" id="reg-parent-phone" required placeholder="012xxxxxxxx" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-mono font-bold">
+                                <input type="text" id="reg-parent-phone" required placeholder="01xxxxxxxxx" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-mono font-bold">
                             </div>
                         </div>
                     </div>
 
                     <div id="reg-parent-code-box" class="hidden space-y-2">
                         <label class="block text-xs font-bold text-emerald-800 mb-1">كود الطالب المراد ربطه بحساب ولي الأمر:</label>
-                        <input type="text" id="reg-student-code" placeholder="مثال: ST-101" value="ST-101" class="w-full p-2.5 bg-emerald-50 border border-emerald-300 rounded-xl text-sm font-mono font-bold uppercase">
+                        <input type="text" id="reg-student-code" placeholder="أدخل كود الطالب (مثال: ST-105)" class="w-full p-2.5 bg-emerald-50 border border-emerald-300 rounded-xl text-sm font-mono font-bold uppercase">
                     </div>
 
                     <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm shadow-md transition">
@@ -1041,7 +1051,7 @@
                     </div>
                     <div class="flex gap-2">
                         <button type="button" onclick="switchAuthTab('activate')" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 text-white font-extrabold text-xs">إدخال كود التفعيل</button>
-                        <button type="button" onclick="closeModal('modal-auth'); requestTeacherAccess();" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-900 text-amber-300 font-extrabold text-xs">دخول الأدمن للموافقة</button>
+                        <button type="button" onclick="closeModal('modal-auth')" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-100 text-slate-700 font-extrabold text-xs">إغلاق</button>
                     </div>
                 </div>
 
@@ -1057,7 +1067,6 @@
                     <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md transition">
                         تفعيل الحساب وإتمام التسجيل النهائي
                     </button>
-                    <div id="demo-activation-codes-pills" class="flex flex-wrap gap-1.5 pt-2"></div>
                 </form>
 
                 <!-- TAB D: FORGOT PASSWORD & PERMANENT RESET CODE FLOW -->
@@ -1797,8 +1806,8 @@
                     <div class="flex flex-wrap gap-2" id="cloud-drive-folders-links"></div>
                 </div>
 
-                <!-- Quick 4-Step Setup Instructions -->
-                <div class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+                <!-- Quick 4-Step Setup Instructions (auto-hidden when connected) -->
+                <div id="cloud-setup-instructions-box" class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-2">
                     <div class="font-black text-indigo-950 text-xs flex items-center gap-2">
                         <i class="fa-solid fa-list-check text-indigo-600"></i>
                         <span>طريقة ربط Google Drive في دقيقتين (مرة واحدة فقط):</span>
@@ -1826,7 +1835,7 @@
                 </div>
                 <div>
                     <p class="font-bold text-white">منصة MISS/ NERMEEN SAAD التعليمية - الكيمياء والفيزياء</p>
-                    <p class="text-xs text-slate-500">الصف الأول الثانوي • الصف الثاني الثانوي • الصف الثالث الثانوي</p>
+                    <p class="text-xs text-slate-500">الصف الأول الثانوي • الصف الثاني الثانوي • الصف الثالث الثانوي • <span class="text-emerald-400 font-mono font-bold">v4.0</span></p>
                 </div>
             </div>
             <div class="flex items-center gap-3">
@@ -2198,125 +2207,16 @@
             }
         ];
 
-        const INITIAL_STUDENTS = [
-            {
-                code: 'ST-101',
-                name: 'مينا صموئيل جرجس',
-                grade: 'grade1',
-                parentName: 'أ/ صموئيل جرجس',
-                parentPhone: '01223456789',
-                attendance: 96,
-                chemScore: 95,
-                physScore: 92,
-                behavior: 'ممتاز ومتفوق',
-                isSubscribed: true,
-                canDownloadPdf: false,
-                canDownloadVideo: false,
-                examHistory: [
-                    { title: 'اختبار الكيمياء: حسابات المول', subject: 'chemistry', score: '2/2', percent: 100, date: '2026-12-05' }
-                ],
-                note: 'مينا طالب متفوق جداً ومنتظم في حضور محاضرات الكيمياء والفيزياء، ومستواه في حل المسائل ممتاز.',
-                messages: [
-                    { sender: 'ولي الأمر', text: 'شكراً جزيلاً لحضرتك يا مس نرمين على المتابعة الدقيقة لمستوى مينا.', time: 'منذ يومين' }
-                ]
-            },
-            {
-                code: 'ST-201',
-                name: 'ماريو نبيل شفيق',
-                grade: 'grade2',
-                parentName: 'أ/ نبيل شفيق',
-                parentPhone: '01009876543',
-                attendance: 94,
-                chemScore: 90,
-                physScore: 94,
-                behavior: 'جيد جداً ومنتظم',
-                isSubscribed: false,
-                canDownloadPdf: false,
-                canDownloadVideo: false,
-                examHistory: [],
-                note: 'ماريو متميز جداً في الفيزياء ومسائل الضوء والموائع.',
-                messages: []
-            },
-            {
-                code: 'ST-301',
-                name: 'كيرلس هاني وديع',
-                grade: 'grade3',
-                parentName: 'د/ هاني وديع',
-                parentPhone: '01112223344',
-                attendance: 98,
-                chemScore: 96,
-                physScore: 94,
-                behavior: 'ممتاز ومتفوق',
-                isSubscribed: true,
-                canDownloadPdf: true,
-                canDownloadVideo: false,
-                examHistory: [],
-                note: 'كيرلس من أوائل الثانوية العامة هذا العام، ملتزم بمراجعة كافة المذكرات وحل الامتحانات أولاً بأول.',
-                messages: []
-            }
-        ];
-
-        const INITIAL_INSTAPAY_RECEIPTS = [
-            {
-                id: 'PAY-501',
-                studentCode: 'ST-201',
-                studentName: 'ماريو نبيل شفيق',
-                senderRef: 'nabil.shafik@instapay • مرجع #88412',
-                amount: 250,
-                receiptImg: 'https://placehold.co/480x280/064e3b/ffffff?text=InstaPay+Receipt+250+EGP+%7C+Ref+%2388412',
-                status: 'pending',
-                submittedAt: 'منذ 20 دقيقة'
-            }
-        ];
-
-        const INITIAL_REG_REQUESTS = [
-            {
-                id: 'REQ-101',
-                role: 'student',
-                name: 'بيشوي مجدي عزيز',
-                username: 'bishoy3',
-                password: '123',
-                grade: 'grade3',
-                parentPhone: '01277889900',
-                studentCode: 'ST-302',
-                activationCode: 'ACT-7421',
-                status: 'pending',
-                rejectReason: ''
-            },
-            {
-                id: 'REQ-102',
-                role: 'parent',
-                name: 'أ/ مجدي عزيز (ولي أمر بيشوي)',
-                username: 'parent302',
-                password: '123',
-                grade: 'grade3',
-                parentPhone: '01277889900',
-                studentCode: 'ST-302',
-                activationCode: 'ACT-8854',
-                status: 'pending',
-                rejectReason: ''
-            }
-        ];
-
-        const INITIAL_PASSWORD_RESETS = [
-            {
-                id: 'RST-REQ-1',
-                username: 'mario',
-                studentCode: 'ST-201',
-                userNameDisplay: 'ماريو نبيل شفيق (طالب)',
-                resetCode: 'RST-4829',
-                permanent: true,
-                createdAt: 'منذ 10 دقائق'
-            }
-        ];
+        const INITIAL_STUDENTS = [];
+        const INITIAL_INSTAPAY_RECEIPTS = [];
+        const INITIAL_REG_REQUESTS = [];
+        const INITIAL_PASSWORD_RESETS = [];
 
         const INITIAL_ACCOUNTS = [
-            { username: 'nermeen', password: 'NS2026', role: 'teacher', name: 'MISS/ NERMEEN SAAD' },
-            { username: 'mina', password: '123', role: 'student', name: 'طالب: مينا صموئيل جرجس', cleanName: 'مينا صموئيل جرجس', grade: 'grade1', studentCode: 'ST-101' },
-            { username: 'mario', password: '123', role: 'student', name: 'طالب: ماريو نبيل شفيق', cleanName: 'ماريو نبيل شفيق', grade: 'grade2', studentCode: 'ST-201' },
-            { username: 'kerolos', password: '123', role: 'student', name: 'طالب: كيرلس هاني وديع', cleanName: 'كيرلس هاني وديع', grade: 'grade3', studentCode: 'ST-301' },
-            { username: 'parent101', password: '123', role: 'parent', name: 'ولي أمر: أ/ صموئيل جرجس', cleanName: 'أ/ صموئيل جرجس', studentCode: 'ST-101' }
+            { username: 'nermeen', password: 'NS2026', role: 'teacher', name: 'MISS/ NERMEEN SAAD' }
         ];
+
+        const GUEST_USER_OBJ = { name: 'زائر — يرجى تسجيل الدخول', cleanName: 'زائر', role: 'student', grade: '', studentCode: '' };
 
         function cloneData(data) {
             return JSON.parse(JSON.stringify(data));
@@ -2327,7 +2227,7 @@
             role: 'student',
             isTeacherAuthenticated: false,
             adminCredentials: { username: 'nermeen', password: 'NS2026' },
-            currentUser: { name: 'طالب: مينا صموئيل جرجس', cleanName: 'مينا صموئيل جرجس', role: 'student', grade: 'grade1', studentCode: 'ST-101' },
+            currentUser: cloneData(GUEST_USER_OBJ),
             activeTab: 'curriculum',
             gradeFilter: 'all',
             subjectFilter: 'all',
@@ -2365,10 +2265,55 @@
             passwordResets: cloneData(INITIAL_PASSWORD_RESETS),
             accounts: cloneData(INITIAL_ACCOUNTS),
             studentAttempts: [],
-            activeStudentCode: 'ST-101',
+            activeStudentCode: '',
             activeQuiz: null,
             quizTimerInterval: null
         };
+
+        // Removes legacy built-in demo records from existing Google Drive DB while keeping all real students & content intact
+        function purgeLegacyDemoAccounts(silent = false) {
+            const demoCodes = new Set(['ST-101', 'ST-201', 'ST-301', 'ST-302']);
+            const demoUsers = new Set(['mina', 'mario', 'kerolos', 'parent101', 'bishoy3', 'parent302']);
+            const demoPayIds = new Set(['PAY-501']);
+            const demoReqIds = new Set(['REQ-101', 'REQ-102']);
+            const demoResetIds = new Set(['RST-REQ-1']);
+
+            const beforeCount =
+                (state.students?.length || 0) +
+                (state.accounts?.length || 0) +
+                (state.instaPayReceipts?.length || 0) +
+                (state.regRequests?.length || 0) +
+                (state.passwordResets?.length || 0);
+
+            state.students = (state.students || []).filter(s => !demoCodes.has(String(s.code || '').toUpperCase()));
+            state.accounts = (state.accounts || []).filter(a => a.role === 'teacher' || (!demoUsers.has(String(a.username || '').toLowerCase()) && !demoCodes.has(String(a.studentCode || '').toUpperCase())));
+            state.instaPayReceipts = (state.instaPayReceipts || []).filter(p => !demoPayIds.has(p.id) && !demoCodes.has(String(p.studentCode || '').toUpperCase()));
+            state.regRequests = (state.regRequests || []).filter(r => !demoReqIds.has(r.id) && !demoUsers.has(String(r.username || '').toLowerCase()));
+            state.passwordResets = (state.passwordResets || []).filter(r => !demoResetIds.has(r.id) && !demoUsers.has(String(r.username || '').toLowerCase()));
+
+            if (demoCodes.has(String(state.activeStudentCode || '').toUpperCase())) {
+                state.activeStudentCode = state.students.length > 0 ? state.students[0].code : '';
+            }
+            if (state.currentUser && demoCodes.has(String(state.currentUser.studentCode || '').toUpperCase())) {
+                state.currentUser = cloneData(GUEST_USER_OBJ);
+            }
+
+            const afterCount =
+                state.students.length +
+                state.accounts.length +
+                state.instaPayReceipts.length +
+                state.regRequests.length +
+                state.passwordResets.length;
+
+            if (afterCount < beforeCount) {
+                if (state.isTeacherAuthenticated) {
+                    persistAdminState('حذف الحسابات التجريبية...');
+                    if (!silent) showToast('تم حذف الحسابات والطلبات التجريبية القديمة تلقائياً ومزامنتها على Google Drive!', 'emerald');
+                }
+                return true;
+            }
+            return false;
+        }
 
         function persistAdminState(reasonLabel = '') {
             if (window.CloudSync) {
@@ -2412,16 +2357,19 @@
             const descEl = document.getElementById('cloud-modal-status-desc');
             const foldersBox = document.getElementById('cloud-drive-folders-box');
             const foldersLinks = document.getElementById('cloud-drive-folders-links');
+            const setupBox = document.getElementById('cloud-setup-instructions-box');
             const connected = window.CloudSync && window.CloudSync.hasCloudBackend();
             const meta = window.CloudSync ? window.CloudSync.meta : {};
 
             if (connected) {
-                titleEl.innerHTML = `<span class="text-emerald-700"><i class="fa-solid fa-circle-check ml-1"></i>مربوط بسحابة Google Drive بنجاح</span>`;
+                titleEl.innerHTML = `<span class="text-emerald-700"><i class="fa-solid fa-circle-check ml-1"></i>مربوط بسحابة Google Drive بنجاح — المزامنة تعمل تلقائياً</span>`;
                 const lastStr = meta.lastSyncedAt ? new Date(meta.lastSyncedAt).toLocaleTimeString('ar-EG') : 'جاهز';
-                descEl.textContent = `الإصدار المتزامن: v${meta.remoteVersion || 1} • آخر مزامنة: ${lastStr} — أي تعديل هنا يظهر تلقائياً على جميع أجهزة الطلبة.`;
+                descEl.textContent = `الإصدار المتزامن: v${meta.remoteVersion || 1} • آخر مزامنة: ${lastStr} — كل شيء يعمل بشكل ممتاز وأي تعديل يظهر تلقائياً على جميع أجهزة الطلبة.`;
+                if (setupBox) setupBox.classList.add('hidden');
             } else {
                 titleEl.innerHTML = `<span class="text-amber-700"><i class="fa-solid fa-triangle-exclamation ml-1"></i>يعمل في الوضع المحلي حالياً (لم يتم ربط Google Drive بعد)</span>`;
                 descEl.textContent = 'الصق رابط Google Apps Script Web App بالأسفل لتفعيل الحفظ السحابي والمزامنة الفورية ورفع الملفات الكبيرة على Google Drive.';
+                if (setupBox) setupBox.classList.remove('hidden');
             }
 
             if (foldersBox && foldersLinks && meta.folders) {
@@ -3307,6 +3255,7 @@
                 passEl.value = '';
                 if (errBox) errBox.classList.add('hidden');
                 closeModal('modal-teacher-auth');
+                purgeLegacyDemoAccounts(false);
                 setRole('teacher', { name: 'MISS/ NERMEEN SAAD', role: 'teacher' });
                 showToast('مرحباً بكِ MISS/ NERMEEN SAAD في لوحة تحكم الأدمن!', 'emerald');
             } else {
@@ -3318,7 +3267,8 @@
 
         function logoutTeacher() {
             state.isTeacherAuthenticated = false;
-            setRole('student');
+            state.activeStudentCode = '';
+            setRole('student', cloneData(GUEST_USER_OBJ));
             showToast('تم تسجيل خروج الأدمن بنجاح', 'indigo');
         }
 
@@ -3346,40 +3296,37 @@
                 return;
             }
 
+            if (role === 'parent' && !customUserObj && state.currentUser?.role !== 'parent' && !state.isTeacherAuthenticated) {
+                showToast('يرجى تسجيل الدخول بحساب ولي الأمر أولاً للاطلاع على تقرير الطالب.', 'amber');
+                openAuthModal('login');
+                return;
+            }
+
             state.role = role;
 
             if (customUserObj) {
                 state.currentUser = customUserObj;
             } else if (role === 'student') {
-                const st = state.students.find(s => s.code === state.activeStudentCode) || state.students[0];
-                if (st) {
-                    state.currentUser = {
-                        name: `طالب: ${st.name}`,
-                        cleanName: st.name,
-                        role: 'student',
-                        grade: st.grade,
-                        studentCode: st.code
-                    };
+                if (!state.currentUser || state.currentUser.role !== 'student' || !state.currentUser.studentCode) {
+                    state.currentUser = cloneData(GUEST_USER_OBJ);
                 }
             } else if (role === 'parent') {
-                const st = state.students.find(s => s.code === state.activeStudentCode) || state.students[0];
-                if (st) {
-                    state.currentUser = {
-                        name: `ولي أمر: ${st.parentName || 'ولي أمر الطالب'}`,
-                        role: 'parent',
-                        studentCode: st.code
-                    };
+                if (state.isTeacherAuthenticated) {
+                    const st = state.students.find(s => s.code === state.activeStudentCode) || state.students[0];
+                    state.currentUser = st
+                        ? { name: `ولي أمر: ${st.parentName || 'ولي أمر الطالب'}`, role: 'parent', studentCode: st.code }
+                        : { name: 'بوابة أولياء الأمور', role: 'parent', studentCode: '' };
                 }
             } else if (role === 'teacher') {
                 state.currentUser = { name: 'MISS/ NERMEEN SAAD', role: 'teacher' };
             }
 
-            document.getElementById('current-user-display').textContent = state.currentUser.name;
+            document.getElementById('current-user-display').textContent = state.currentUser?.name || GUEST_USER_OBJ.name;
 
             const codePill = document.getElementById('current-user-code-pill');
             const codeText = document.getElementById('current-user-code-text');
             if (codePill && codeText) {
-                if (state.currentUser.studentCode && (role === 'student' || role === 'parent')) {
+                if (state.currentUser?.studentCode && (role === 'student' || role === 'parent')) {
                     codePill.classList.remove('hidden');
                     codeText.textContent = state.currentUser.studentCode;
                 } else {
@@ -3556,7 +3503,11 @@
             if (role === 'student') {
                 studentCode = generateUniqueStudentCode(grade);
             } else {
-                studentCode = (document.getElementById('reg-student-code').value || 'ST-101').trim().toUpperCase();
+                studentCode = (document.getElementById('reg-student-code').value || '').trim().toUpperCase();
+                if (!studentCode) {
+                    showToast('يرجى إدخال كود الطالب المراد ربطه بحساب ولي الأمر!', 'rose');
+                    return;
+                }
             }
 
             const reqId = 'REQ-' + Math.floor(103 + Math.random() * 890);
@@ -3717,16 +3668,9 @@
         }
 
         function renderDemoActivationPills() {
+            // Activation codes are private to Admin only — never exposed publicly
             const container = document.getElementById('demo-activation-codes-pills');
-            if (!container) return;
-            container.innerHTML = state.regRequests.map(r => `
-                <button type="button" onclick="document.getElementById('input-activation-code').value='${r.activationCode}'"
-                    class="px-2.5 py-1 rounded-lg font-mono text-xs font-bold border transition ${
-                        r.status === 'approved' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-amber-50 text-amber-800 border-amber-300'
-                    }">
-                    ${r.activationCode} (${r.status === 'approved' ? 'معتمد ✓' : 'بانتظار موافقة الأدمن'})
-                </button>
-            `).join('');
+            if (container) container.innerHTML = '';
         }
 
         function handleLoginAccount(e) {
@@ -3737,6 +3681,7 @@
             if (username === state.adminCredentials.username.toLowerCase() && password === state.adminCredentials.password) {
                 state.isTeacherAuthenticated = true;
                 closeModal('modal-auth');
+                purgeLegacyDemoAccounts(false);
                 setRole('teacher', { name: 'MISS/ NERMEEN SAAD', role: 'teacher' });
                 showToast('تم تسجيل دخول الأدمن بنجاح!', 'emerald');
                 return;
@@ -3750,23 +3695,6 @@
 
             closeModal('modal-auth');
             setRole(found.role, found);
-        }
-
-        function quickLoginDemo(role) {
-            closeModal('modal-auth');
-            if (role === 'student') {
-                const acc = state.accounts.find(a => a.username === 'mina') || state.accounts.find(a => a.role === 'student');
-                if (acc) {
-                    state.activeStudentCode = acc.studentCode;
-                    setRole('student', acc);
-                }
-            } else if (role === 'parent') {
-                const acc = state.accounts.find(a => a.username === 'parent101') || state.accounts.find(a => a.role === 'parent');
-                if (acc) {
-                    state.activeStudentCode = acc.studentCode;
-                    setRole('parent', acc);
-                }
-            }
         }
 
         function copyCurrentStudentCode() {
@@ -3998,24 +3926,44 @@
         }
 
         function openContentViewer(id) {
+            if (!canCurrentUserPreviewContent()) {
+                showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك الشهري عبر InstaPay للاطلاع على الملخصات والمراجعات.', 'amber');
+                openSubscriptionModal();
+                return;
+            }
             const item = state.curriculum.find(i => i.id === id);
             if (!item) return;
             const sMeta = SUBJECT_META[item.subject];
+            const canDownload = canCurrentUserDownloadPdf();
+            const studentWatermark = `${state.currentUser?.cleanName || 'MISS NERMEEN'} | ${state.currentUser?.studentCode || 'ADMIN'}`;
+
             document.getElementById('viewer-badges').innerHTML = `
                 <span class="px-3 py-1 rounded-full bg-white/15 text-white text-xs font-bold">${sMeta.name}</span>
                 <span class="px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-bold">${GRADE_META[item.grade]}</span>
             `;
             document.getElementById('viewer-title').textContent = item.title;
             document.getElementById('viewer-body').innerHTML = `
-                <div class="p-4 rounded-2xl bg-slate-100 border border-slate-200 text-slate-700 text-sm font-semibold">${item.summary}</div>
-                ${item.formula ? `<div class="p-4 rounded-2xl bg-slate-900 text-amber-300 text-sm sm:text-base formula-box text-center shadow-md">${item.formula}</div>` : ''}
-                <div class="space-y-2.5">
-                    ${item.points.map((pt, idx) => `
-                        <div class="p-3.5 rounded-xl bg-white border border-slate-200 shadow-sm flex items-start gap-3">
-                            <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
-                            <p class="text-sm text-slate-800 font-medium">${pt}</p>
+                <div ${!canDownload ? 'oncontextmenu="return false;" oncopy="return false;" oncut="return false;" ondragstart="return false;" class="protected-content space-y-4"' : 'class="space-y-4"'}>
+                    <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900 text-white text-[11px] font-bold">
+                        <span><i class="fa-solid fa-shield-halved text-amber-400 ml-1"></i>معاينة محمية داخل منصة MISS/ NERMEEN SAAD</span>
+                        <span class="font-mono text-amber-300">${studentWatermark}</span>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-slate-100 border border-slate-200 text-slate-700 text-sm font-semibold">${item.summary}</div>
+                    ${item.formula ? `<div class="p-4 rounded-2xl bg-slate-900 text-amber-300 text-sm sm:text-base formula-box text-center shadow-md">${item.formula}</div>` : ''}
+                    <div class="space-y-2.5">
+                        ${item.points.map((pt, idx) => `
+                            <div class="p-3.5 rounded-xl bg-white border border-slate-200 shadow-sm flex items-start gap-3">
+                                <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
+                                <p class="text-sm text-slate-800 font-medium">${pt}</p>
+                            </div>
+                        `).join('')}
+                    </div>
+                    ${!canDownload ? `
+                        <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-extrabold flex items-center gap-2">
+                            <i class="fa-solid fa-ban text-rose-600"></i>
+                            <span>هذا الملخص للاطلاع داخل المنصة فقط — ممنوع النسخ أو الطباعة أو التحميل إلا بتصريح من الأدمن.</span>
                         </div>
-                    `).join('')}
+                    ` : ''}
                 </div>
             `;
             document.getElementById('modal-content-viewer').classList.remove('hidden');
@@ -4098,14 +4046,14 @@
                             <div class="flex items-center justify-between text-[11px] text-slate-500 bg-slate-50 px-3 py-2 rounded-xl border border-slate-100">
                                 <span>الحجم: ${p.size}</span>
                                 <span class="${canDownload ? 'text-emerald-700 font-extrabold' : 'text-rose-600 font-bold'}">
-                                    ${canDownload ? 'التحميل متاح لك' : 'معاينة فقط (التحميل مغلق)'}
+                                    ${canDownload ? 'التحميل متاح لك بتصريح الأدمن' : 'اطلاع داخل المنصة فقط (التحميل مغلق)'}
                                 </span>
                             </div>
                         </div>
                         <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
                             <button type="button" onclick="openPdfViewer('${p.id}')" class="flex-1 py-2 px-3 rounded-xl ${canPreview ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-slate-800 hover:bg-slate-900 text-amber-300'} font-extrabold text-xs transition flex items-center justify-center gap-1.5 shadow-sm">
                                 <i class="fa-solid ${canPreview ? 'fa-eye' : 'fa-lock'}"></i>
-                                <span>${canPreview ? (canDownload ? 'معاينة وتحميل PDF' : 'معاينة الملف داخل المنصة') : 'اشترك لفتح المعاينة'}</span>
+                                <span>${canPreview ? (canDownload ? 'معاينة وتحميل PDF' : 'معاينة الملف داخل المنصة فقط') : 'اشترك لفتح المعاينة'}</span>
                             </button>
                             ${state.role === 'teacher' ? `<button type="button" onclick="deletePdfItem('${p.id}')" class="p-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs"><i class="fa-solid fa-trash-can"></i></button>` : ''}
                         </div>
@@ -4125,6 +4073,7 @@
             if (!p) return;
             const sMeta = SUBJECT_META[p.subject];
             const canDownload = canCurrentUserDownloadPdf();
+            const studentWatermark = `${state.currentUser?.cleanName || 'MISS NERMEEN'} | ${state.currentUser?.studentCode || 'ADMIN'}`;
 
             document.getElementById('pdf-modal-badge').textContent = `${sMeta.name} • ${GRADE_META[p.grade]} • ${p.pages} صفحة`;
             document.getElementById('pdf-modal-title').textContent = p.title;
@@ -4135,27 +4084,46 @@
             const driveDownload = p.downloadUrl
                 || (p.driveFileId ? `https://drive.google.com/uc?export=download&id=${p.driveFileId}` : (window.CloudSync && p.fileUrl ? window.CloudSync.getDriveDownloadUrl(p.fileUrl) : p.fileUrl));
 
+            const pdfWatermarkBadge = `
+                <div class="pointer-events-none select-none absolute bottom-3 right-3 z-30 px-2.5 py-1 rounded-lg bg-slate-900/75 text-amber-300 font-mono text-[10px] font-bold shadow">
+                    <i class="fa-solid fa-shield-halved ml-1"></i>${studentWatermark}
+                </div>
+            `;
+
+            // Cover BOTH top corners (RTL & LTR) over Google Drive iframe so Pop-out / Download button is completely unreachable without permission
+            const driveCornerShields = !canDownload ? `
+                <div class="absolute top-0 left-0 w-24 h-16 z-30 bg-transparent cursor-not-allowed" oncontextmenu="return false;" title="الاطلاع داخل المنصة فقط — التحميل مغلق بدون تصريح الأدمن"></div>
+                <div class="absolute top-0 right-0 w-24 h-16 z-30 bg-transparent cursor-not-allowed" oncontextmenu="return false;" title="الاطلاع داخل المنصة فقط — التحميل مغلق بدون تصريح الأدمن"></div>
+            ` : '';
+
             let viewerFrameHtml = '';
             if (drivePreview) {
                 viewerFrameHtml = `
-                    <div class="relative w-full h-[420px] rounded-xl overflow-hidden border border-slate-200 mt-2 bg-slate-100">
+                    <div oncontextmenu="return false;" class="relative w-full h-[460px] rounded-xl overflow-hidden border border-slate-200 mt-2 bg-slate-100">
+                        ${driveCornerShields}
+                        ${pdfWatermarkBadge}
                         <iframe src="${drivePreview}" class="w-full h-full" allow="autoplay"></iframe>
-                        ${!canDownload ? `<div class="absolute top-0 left-0 w-16 h-14 z-20" title="التحميل غير مسموح"></div>` : ''}
                     </div>
                 `;
             } else if (p.fileUrl) {
-                viewerFrameHtml = `<iframe src="${p.fileUrl}#toolbar=${canDownload ? '1' : '0'}&navpanes=0" class="w-full h-[400px] rounded-lg border mt-2"></iframe>`;
+                viewerFrameHtml = `
+                    <div oncontextmenu="return false;" class="relative w-full h-[440px] rounded-xl overflow-hidden border border-slate-200 mt-2 bg-slate-100">
+                        ${!canDownload ? `<div class="absolute top-0 inset-x-0 h-12 z-30 bg-transparent cursor-not-allowed" title="التحميل غير مسموح"></div>` : ''}
+                        ${pdfWatermarkBadge}
+                        <iframe src="${p.fileUrl}#toolbar=${canDownload ? '1' : '0'}&navpanes=0&scrollbar=1" class="w-full h-full"></iframe>
+                    </div>
+                `;
             }
 
             document.getElementById('pdf-modal-body').innerHTML = `
-                <div oncontextmenu="return false;" class="select-none p-5 rounded-2xl bg-slate-900 text-white text-center space-y-4 border border-slate-800">
+                <div oncontextmenu="return false;" oncopy="return false;" oncut="return false;" ondragstart="return false;" class="protected-content select-none p-5 rounded-2xl bg-slate-900 text-white text-center space-y-4 border border-slate-800">
                     <div class="flex items-center justify-center gap-3">
                         <div class="w-12 h-12 rounded-2xl bg-rose-600/20 border-2 border-rose-500 flex items-center justify-center text-rose-400 text-xl">
                             <i class="fa-solid fa-file-pdf"></i>
                         </div>
                         <div class="text-right">
                             <h4 class="text-base sm:text-lg font-black">${p.title}</h4>
-                            <span class="text-[11px] text-slate-400 font-bold">معاينة محمية • كود الحساب: ${state.currentUser?.studentCode || 'ADMIN'}</span>
+                            <span class="text-[11px] text-slate-400 font-bold">اطلاع محمي داخل المنصة • كود الحساب: ${state.currentUser?.studentCode || 'ADMIN'}</span>
                         </div>
                     </div>
                     <div class="p-4 rounded-xl bg-white text-slate-800 text-right text-xs sm:text-sm space-y-2 border-2 border-rose-500/40">
@@ -4166,17 +4134,17 @@
                         ${canDownload ? (
                             driveDownload ? `
                                 <a href="${driveDownload}" target="_blank" rel="noopener" download="${p.title}.pdf" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow-lg transition flex items-center gap-2">
-                                    <i class="fa-solid fa-file-arrow-down"></i><span>تحميل ملف الـ PDF</span>
+                                    <i class="fa-solid fa-file-arrow-down"></i><span>تحميل ملف الـ PDF (بتصريح الأدمن)</span>
                                 </a>
                             ` : `
                                 <button type="button" onclick="downloadGeneratedPdfSummary('${p.id}')" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow-lg transition flex items-center gap-2">
-                                    <i class="fa-solid fa-file-arrow-down"></i><span>تحميل المذكرة</span>
+                                    <i class="fa-solid fa-file-arrow-down"></i><span>تحميل المذكرة (بتصريح الأدمن)</span>
                                 </button>
                             `
                         ) : `
                             <div class="px-4 py-2.5 rounded-xl bg-rose-950/90 border border-rose-500/40 text-rose-200 text-xs font-extrabold flex items-center gap-2">
                                 <i class="fa-solid fa-ban text-rose-400"></i>
-                                <span>تحميل ملفات PDF مغلق لهذا الحساب (متاح للمعاينة فقط إلا بتصريح من الأدمن).</span>
+                                <span>ممنوع تحميل أو حفظ ملفات PDF بدون تصريح من الأدمن — الاطلاع متاح داخل المنصة فقط.</span>
                             </div>
                         `}
                     </div>
@@ -4385,7 +4353,10 @@
                 playerHtml = `
                     <div oncontextmenu="return false;" class="relative aspect-video rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-lg select-none">
                         ${watermarkOverlay}
-                        ${!canDownloadVid ? `<div class="absolute top-0 left-0 w-16 h-14 z-20" title="التحميل غير مسموح"></div>` : ''}
+                        ${!canDownloadVid ? `
+                            <div class="absolute top-0 left-0 w-24 h-16 z-30 bg-transparent cursor-not-allowed" oncontextmenu="return false;" title="ممنوع التحميل بدون تصريح الأدمن"></div>
+                            <div class="absolute top-0 right-0 w-24 h-16 z-30 bg-transparent cursor-not-allowed" oncontextmenu="return false;" title="ممنوع التحميل بدون تصريح الأدمن"></div>
+                        ` : ''}
                         <iframe src="${drivePreview}" class="w-full h-full" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>
                     </div>
                     ${canDownloadVid && driveDownload ? `
@@ -4705,15 +4676,34 @@
                                 <div>رصد فوري لولي الأمر</div>
                             </div>
                         </div>
-                        <button type="button" onclick="startQuiz('${ex.id}')" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-play"></i><span>بدء الامتحان الآن</span>
-                        </button>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="startQuiz('${ex.id}')" class="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-play"></i><span>بدء الامتحان الآن</span>
+                            </button>
+                            ${state.role === 'teacher' ? `<button type="button" onclick="deleteExamItem('${ex.id}')" title="حذف الامتحان نهائياً" class="py-2.5 px-3 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-xs transition flex items-center gap-1"><i class="fa-solid fa-trash-can"></i><span>حذف</span></button>` : ''}
+                        </div>
                     </div>
                 `;
             }).join('');
         }
 
+        function deleteExamItem(id) {
+            if (state.role !== 'teacher') return;
+            const target = state.exams.find(e => e.id === id);
+            if (!target) return;
+            if (!confirm(`هل تريد حذف الامتحان "${target.title}" نهائياً من جميع الأجهزة؟`)) return;
+            state.exams = state.exams.filter(e => e.id !== id);
+            renderExams();
+            persistAdminState('حذف امتحان...');
+            showToast('تم حذف الامتحان ومزامنة الحذف على جميع الأجهزة بنجاح!', 'amber');
+        }
+
         function startQuiz(examId) {
+            if (!canCurrentUserPreviewContent()) {
+                showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك الشهري عبر InstaPay لأداء الامتحانات.', 'amber');
+                openSubscriptionModal();
+                return;
+            }
             const exam = state.exams.find(e => e.id === examId);
             if (!exam) return;
             state.activeQuiz = { exam, answers: {}, timeLeft: exam.duration * 60, submitted: false };
@@ -4751,32 +4741,43 @@
 
         function renderQuizQuestions() {
             const { exam, answers } = state.activeQuiz;
+            const canDownload = canCurrentUserDownloadPdf();
+            const studentWatermark = `${state.currentUser?.cleanName || 'MISS NERMEEN'} | ${state.currentUser?.studentCode || 'ADMIN'}`;
             document.getElementById('quiz-progress-text').textContent = `تمت الإجابة على ${Object.keys(answers).length} من ${exam.questions.length} أسئلة`;
 
-            document.getElementById('quiz-body-container').innerHTML = exam.questions.map((qObj, qIdx) => `
-                <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                    <div class="flex items-start gap-3">
-                        <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">${qIdx + 1}</span>
-                        <h4 class="font-extrabold text-slate-900 text-sm sm:text-base">${qObj.q}</h4>
+            const guardAttrs = !canDownload ? 'oncontextmenu="return false;" oncopy="return false;" oncut="return false;" ondragstart="return false;"' : '';
+            document.getElementById('quiz-body-container').innerHTML = `
+                <div ${guardAttrs} class="${!canDownload ? 'protected-content select-none' : ''} space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900 text-white text-[11px] font-bold">
+                        <span><i class="fa-solid fa-shield-halved text-amber-400 ml-1"></i>امتحان محمي داخل المنصة — ممنوع النسخ أو الطباعة أو التحميل</span>
+                        <span class="font-mono text-amber-300">${studentWatermark}</span>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pr-10">
-                        ${qObj.options.map((opt, optIdx) => {
-                            const isSelected = answers[qIdx] === optIdx;
-                            return `
-                                <button type="button" onclick="selectQuizAnswer(${qIdx}, ${optIdx})"
-                                    class="text-right p-3 rounded-xl border text-xs sm:text-sm font-bold transition flex items-center gap-2.5 ${
-                                        isSelected ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-400'
-                                    }">
-                                    <span class="w-5 h-5 rounded-full border flex items-center justify-center text-[10px] ${
-                                        isSelected ? 'border-white bg-white text-indigo-700' : 'border-slate-300'
-                                    }">${['أ', 'ب', 'ج', 'د'][optIdx]}</span>
-                                    <span>${opt}</span>
-                                </button>
-                            `;
-                        }).join('')}
-                    </div>
+                    ${exam.questions.map((qObj, qIdx) => `
+                        <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                            <div class="flex items-start gap-3">
+                                <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">${qIdx + 1}</span>
+                                <h4 class="font-extrabold text-slate-900 text-sm sm:text-base">${qObj.q}</h4>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pr-10">
+                                ${qObj.options.map((opt, optIdx) => {
+                                    const isSelected = answers[qIdx] === optIdx;
+                                    return `
+                                        <button type="button" onclick="selectQuizAnswer(${qIdx}, ${optIdx})"
+                                            class="text-right p-3 rounded-xl border text-xs sm:text-sm font-bold transition flex items-center gap-2.5 ${
+                                                isSelected ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-400'
+                                            }">
+                                            <span class="w-5 h-5 rounded-full border flex items-center justify-center text-[10px] ${
+                                                isSelected ? 'border-white bg-white text-indigo-700' : 'border-slate-300'
+                                            }">${['أ', 'ب', 'ج', 'د'][optIdx]}</span>
+                                            <span>${opt}</span>
+                                        </button>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    `).join('')}
                 </div>
-            `).join('');
+            `;
         }
 
         function submitActiveQuiz() {
@@ -4827,34 +4828,38 @@
             document.getElementById('quiz-progress-text').textContent = `النتيجة النهائية: ${score} من ${total} (${percent}%)`;
 
             const badgeColor = percent >= 85 ? 'bg-emerald-600' : percent >= 60 ? 'bg-amber-500' : 'bg-rose-600';
+            const canDownload = canCurrentUserDownloadPdf();
+            const guardAttrs = !canDownload ? 'oncontextmenu="return false;" oncopy="return false;" oncut="return false;" ondragstart="return false;"' : '';
             document.getElementById('quiz-body-container').innerHTML = `
-                <div class="p-6 rounded-2xl ${badgeColor} text-white text-center shadow-lg">
-                    <div class="text-3xl sm:text-4xl font-black mb-1">${percent}%</div>
-                    <div class="text-base font-extrabold">حصلت على ${score} من ${total} درجات</div>
-                    <p class="text-xs sm:text-sm text-white/90 mt-2">تم حفظ الدرجة ومزامنتها مباشرة لتقرير ولي الأمر!</p>
-                </div>
-                <div class="space-y-4">
-                    ${exam.questions.map((q, idx) => {
-                        const userAns = answers[idx];
-                        const isCorrect = userAns === q.correct;
-                        return `
-                            <div class="p-4 rounded-2xl border ${isCorrect ? 'bg-emerald-50/60 border-emerald-300' : 'bg-rose-50/60 border-rose-300'} space-y-2">
-                                <div class="flex items-start justify-between gap-2">
-                                    <h5 class="font-bold text-slate-900 text-sm">${idx + 1}. ${q.q}</h5>
-                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold ${isCorrect ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}">
-                                        ${isCorrect ? 'صحيحة' : 'خاطئة'}
-                                    </span>
+                <div ${guardAttrs} class="${!canDownload ? 'protected-content select-none' : ''} space-y-4">
+                    <div class="p-6 rounded-2xl ${badgeColor} text-white text-center shadow-lg">
+                        <div class="text-3xl sm:text-4xl font-black mb-1">${percent}%</div>
+                        <div class="text-base font-extrabold">حصلت على ${score} من ${total} درجات</div>
+                        <p class="text-xs sm:text-sm text-white/90 mt-2">تم حفظ الدرجة ومزامنتها مباشرة لتقرير ولي الأمر!</p>
+                    </div>
+                    <div class="space-y-4">
+                        ${exam.questions.map((q, idx) => {
+                            const userAns = answers[idx];
+                            const isCorrect = userAns === q.correct;
+                            return `
+                                <div class="p-4 rounded-2xl border ${isCorrect ? 'bg-emerald-50/60 border-emerald-300' : 'bg-rose-50/60 border-rose-300'} space-y-2">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <h5 class="font-bold text-slate-900 text-sm">${idx + 1}. ${q.q}</h5>
+                                        <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold ${isCorrect ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}">
+                                            ${isCorrect ? 'صحيحة' : 'خاطئة'}
+                                        </span>
+                                    </div>
+                                    <div class="text-xs text-slate-700">
+                                        <span>إجابتك: <strong>${userAns !== undefined ? q.options[userAns] : 'لم تُجب'}</strong></span>
+                                        ${!isCorrect ? `<span class="mr-3 text-emerald-800"> | الصحيح: <strong>${q.options[q.correct]}</strong></span>` : ''}
+                                    </div>
+                                    <div class="p-2.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-700">
+                                        <strong class="text-indigo-700">التفسير:</strong> ${q.explanation}
+                                    </div>
                                 </div>
-                                <div class="text-xs text-slate-700">
-                                    <span>إجابتك: <strong>${userAns !== undefined ? q.options[userAns] : 'لم تُجب'}</strong></span>
-                                    ${!isCorrect ? `<span class="mr-3 text-emerald-800"> | الصحيح: <strong>${q.options[q.correct]}</strong></span>` : ''}
-                                </div>
-                                <div class="p-2.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-700">
-                                    <strong class="text-indigo-700">التفسير:</strong> ${q.explanation}
-                                </div>
-                            </div>
-                        `;
-                    }).join('')}
+                            `;
+                        }).join('')}
+                    </div>
                 </div>
             `;
         }
@@ -5187,8 +5192,20 @@
             if (modalEl) modalEl.classList.add('hidden');
         }
 
+        function syncGlobalContentProtection() {
+            const isPermitted = state.role === 'teacher' || (canCurrentUserDownloadPdf() && canCurrentUserDownloadVideo());
+            document.body.classList.toggle('content-protected', !isPermitted);
+
+            ['view-curriculum', 'view-pdfs', 'view-videos', 'view-exams'].forEach(secId => {
+                const el = document.getElementById(secId);
+                if (!el) return;
+                el.classList.toggle('protected-content', !isPermitted);
+            });
+        }
+
         function renderAll() {
             applyRolePermissions();
+            syncGlobalContentProtection();
             updateFilterIndicator();
             renderCurriculumItems();
             renderPdfsSection();
@@ -5200,14 +5217,41 @@
             renderSubscriptionsSection();
         }
 
-        // Prevent Ctrl+S / Ctrl+U ONLY when video modal is open
+        // Strict Global Protection: block Save/Print/View-Source/Copy on ALL educational content without Admin permission
+        function isProtectedMaterialActive() {
+            if (state.role === 'teacher') return false;
+            const protectedModals = ['modal-video-player', 'modal-pdf-viewer', 'modal-content-viewer', 'modal-quiz-engine'];
+            const anyModalOpen = protectedModals.some(id => {
+                const el = document.getElementById(id);
+                return el && !el.classList.contains('hidden');
+            });
+            if (anyModalOpen) return true;
+            return ['curriculum', 'pdfs', 'videos', 'exams'].includes(state.activeTab);
+        }
+
         document.addEventListener('keydown', function(e) {
-            const vidModal = document.getElementById('modal-video-player');
-            if (vidModal && !vidModal.classList.contains('hidden')) {
-                if ((e.ctrlKey || e.metaKey) && ['s', 'S', 'u', 'U'].includes(e.key)) {
+            if (state.role === 'teacher') return;
+            const key = (e.key || '').toLowerCase();
+            if ((e.ctrlKey || e.metaKey) && ['s', 'p', 'u'].includes(key)) {
+                if (isProtectedMaterialActive() && !canCurrentUserDownloadPdf()) {
                     e.preventDefault();
-                    showToast('التحميل أو الحفظ غير مسموح لهذا الفيديو!', 'rose');
+                    showToast('ممنوع التحميل أو الحفظ أو الطباعة بدون تصريح مباشر من الأدمن!', 'rose');
                 }
+            }
+            if ((e.ctrlKey || e.metaKey) && key === 'c' && isProtectedMaterialActive() && !canCurrentUserDownloadPdf()) {
+                const tag = (document.activeElement && document.activeElement.tagName) || '';
+                if (!['INPUT', 'TEXTAREA'].includes(tag)) {
+                    e.preventDefault();
+                    showToast('ممنوع نسخ المادة العلمية بدون تصريح من الأدمن!', 'rose');
+                }
+            }
+        });
+
+        document.addEventListener('contextmenu', function(e) {
+            if (state.role === 'teacher' || canCurrentUserDownloadPdf()) return;
+            const protectedTarget = e.target && e.target.closest('#view-curriculum, #view-pdfs, #view-videos, #view-exams, #modal-content-viewer, #modal-pdf-viewer, #modal-video-player, #modal-quiz-engine');
+            if (protectedTarget) {
+                e.preventDefault();
             }
         });
 
@@ -5227,22 +5271,28 @@
             previewBrandBgUrl, applyPresetGradient, resetLogoToDefault, resetBackgroundToDefault,
             handleSaveBranding, openAuthModal, switchAuthTab, toggleRegisterFields, handleRegisterAccount,
             approveRegistrationRequest, rejectRegistrationRequest, handleActivateWithAdminCode,
-            handleLoginAccount, quickLoginDemo, copyCurrentStudentCode, copyIssuedStudentCode,
+            handleLoginAccount, copyCurrentStudentCode, copyIssuedStudentCode,
             copyTextToClipboard, resetDemoData, switchMainTab, setGradeFilter, setSubjectFilter,
             setCurriculumSubTab, renderCurriculumItems, openContentViewer, deleteCurriculumItem,
             openAddContentModal, handleSaveNewContent, openPdfViewer, downloadGeneratedPdfSummary,
             openAddPdfModal, handleSaveNewPdf, deletePdfItem, openVideoPlayer, closeVideoPlayerModal,
             handleVideoFileSelected, openAddVideoModal, handleSaveNewVideo, deleteVideoItem,
-            openAddAlertModal, handleSaveNewAlert, deleteAlertItem, startQuiz, selectQuizAnswer,
+            openAddAlertModal, handleSaveNewAlert, deleteAlertItem, deleteExamItem, startQuiz, selectQuizAnswer,
             submitActiveQuiz, closeQuizModal, openAddExamModal, addQuestionFieldToModal,
             handleSaveNewExam, selectStudentReport, searchStudentReport, sendParentTeacherMessage,
-            openAddStudentModal, openEditStudentModal, handleSaveStudent, closeModal
+            openAddStudentModal, openEditStudentModal, handleSaveStudent, closeModal,
+            onCloudHydrated: () => {
+                if (purgeLegacyDemoAccounts(false)) {
+                    renderAll();
+                }
+            }
         });
 
         function bootstrapPlatform() {
             if (window.CloudSync) {
                 window.CloudSync.startSyncLifecycle(state);
             }
+            purgeLegacyDemoAccounts(true);
             applyPlatformBranding();
             setRole(state.role || 'student', state.currentUser || null);
         }

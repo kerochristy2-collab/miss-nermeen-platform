@@ -298,6 +298,7 @@
       cloudMeta.lastSyncedAt = Date.now();
       updateSyncBadgeUI('connected');
 
+      if (typeof window.onCloudHydrated === 'function') window.onCloudHydrated();
       if (typeof window.applyPlatformBranding === 'function') window.applyPlatformBranding();
       if (typeof window.renderAll === 'function') window.renderAll();
       return true;
