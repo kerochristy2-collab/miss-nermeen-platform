@@ -274,7 +274,7 @@
             <div class="flex items-center gap-2">
                 <button type="button" onclick="openSubscriptionModal()" class="px-3.5 py-1 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-black transition shadow flex items-center gap-1.5">
                     <i class="fa-solid fa-wallet"></i>
-                    <span>تفعيل الاشتراك السنوي (InstaPay)</span>
+                    <span>تفعيل الاشتراك (شهري / سنوي - InstaPay)</span>
                 </button>
             </div>
         </div>
@@ -737,17 +737,20 @@
                     <div>
                         <h3 class="text-lg sm:text-xl font-black text-slate-900 flex items-center gap-2">
                             <i class="fa-solid fa-receipt text-emerald-600"></i>
-                            <span>إيصالات الاشتراك السنوي عبر إنستا باي (InstaPay)</span>
+                            <span>إيصالات الاشتراك (الشهري والسنوي) عبر إنستا باي (InstaPay)</span>
                         </h3>
-                        <p class="text-xs text-slate-500 mt-0.5">راجعي صورة إيصال التحويل المرفقة من الطالب لتفعيل اشتراكه السنوي في المنصة.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">راجعي صورة إيصال التحويل ونوع الباقة (شهري أو سنوي) المرفقة من الطالب لتفعيل اشتراكه في المنصة.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
                         <span class="text-xs font-extrabold text-slate-700">حساب InstaPay:</span>
                         <input type="text" id="admin-instapay-handle" value="nermeen.saad@instapay" class="px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold">
-                        <span class="text-xs font-extrabold text-slate-700">القيمة:</span>
-                        <input type="number" id="admin-monthly-price" value="250" class="w-20 px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-xs font-bold">
-                        <span class="text-xs font-bold text-slate-500">ج.م</span>
-                        <button type="button" onclick="saveInstaPaySettings()" class="px-3 py-1 rounded-lg bg-indigo-600 text-white text-xs font-extrabold">حفظ</button>
+                        <span class="text-xs font-extrabold text-indigo-700">الشهري:</span>
+                        <input type="number" id="admin-monthly-price" value="250" min="1" class="w-20 px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs font-bold">
+                        <span class="text-[11px] font-bold text-slate-500">ج.م</span>
+                        <span class="text-xs font-extrabold text-emerald-700">السنوي:</span>
+                        <input type="number" id="admin-annual-price" value="2000" min="1" class="w-20 px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs font-bold">
+                        <span class="text-[11px] font-bold text-slate-500">ج.م</span>
+                        <button type="button" onclick="saveInstaPaySettings()" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold">حفظ</button>
                     </div>
                 </div>
 
@@ -793,7 +796,7 @@
     <!-- MODALS                                                     -->
     <!-- ========================================================== -->
 
-    <!-- 0.A Student Monthly Subscription & InstaPay Receipt Upload Modal -->
+    <!-- 0.A Student Subscription (Monthly / Annual) & InstaPay Receipt Upload Modal -->
     <div id="modal-subscription" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden fade-in">
             <div class="p-5 bg-gradient-to-r from-emerald-800 via-teal-800 to-slate-900 text-white flex items-center justify-between">
@@ -801,7 +804,7 @@
                     <span class="text-[11px] font-extrabold text-amber-300">منصة MISS/ NERMEEN SAAD المدفوعة</span>
                     <h3 class="text-lg font-black flex items-center gap-2 mt-0.5">
                         <i class="fa-solid fa-wallet"></i>
-                        <span>تفعيل الاشتراك السنوي عبر InstaPay</span>
+                        <span>تفعيل الاشتراك (شهري أو سنوي) عبر InstaPay</span>
                     </h3>
                 </div>
                 <button type="button" onclick="closeModal('modal-subscription')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">
@@ -810,10 +813,34 @@
             </div>
 
             <form id="form-instapay-submit" onsubmit="handleSubmitInstaPayReceipt(event)" class="p-6 overflow-y-auto space-y-4">
+                <!-- Plan Selector: Monthly OR Annual -->
+                <div>
+                    <label class="block text-xs font-extrabold text-slate-700 mb-2">اختر نظام الاشتراك المناسب لك:</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" id="plan-card-monthly" onclick="selectSubscriptionPlan('monthly')" class="p-3.5 rounded-2xl border-2 border-indigo-600 bg-indigo-50/80 text-right transition shadow-sm">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-black text-indigo-950"><i class="fa-regular fa-calendar ml-1 text-indigo-600"></i>اشتراك شهري</span>
+                                <span id="plan-check-monthly" class="w-4 h-4 rounded-full bg-indigo-600 text-white text-[10px] flex items-center justify-center"><i class="fa-solid fa-check"></i></span>
+                            </div>
+                            <div class="text-base font-black text-indigo-700"><span id="modal-monthly-price">250</span> <span class="text-[11px] font-bold">ج.م / شهرياً</span></div>
+                            <div class="text-[10px] text-slate-500 font-bold mt-0.5">مرن ويُجدد كل شهر</div>
+                        </button>
+                        <button type="button" id="plan-card-annual" onclick="selectSubscriptionPlan('annual')" class="p-3.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-emerald-400 text-right transition relative">
+                            <span class="absolute -top-2 left-2 px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black shadow-sm">توفير أكبر</span>
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-black text-emerald-950"><i class="fa-solid fa-crown ml-1 text-amber-500"></i>اشتراك سنوي</span>
+                                <span id="plan-check-annual" class="w-4 h-4 rounded-full border border-slate-300 text-white text-[10px] flex items-center justify-center"></span>
+                            </div>
+                            <div class="text-base font-black text-emerald-700"><span id="modal-annual-price">2000</span> <span class="text-[11px] font-bold">ج.م / سنوياً</span></div>
+                            <div class="text-[10px] text-slate-500 font-bold mt-0.5">طوال العام الدراسي بالكامل</div>
+                        </button>
+                    </div>
+                </div>
+
                 <div class="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-300 space-y-2">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-extrabold text-emerald-950">قيمة الاشتراك السنوي للمنصة:</span>
-                        <span class="text-lg font-black text-emerald-700"><span id="modal-sub-price">250</span> ج.م / سنوياً</span>
+                        <span id="modal-sub-plan-label" class="text-xs font-extrabold text-emerald-950">المبلغ المطلوب (الاشتراك الشهري):</span>
+                        <span class="text-lg font-black text-emerald-700"><span id="modal-sub-price">250</span> ج.م</span>
                     </div>
                     <div class="p-3 rounded-xl bg-white border border-emerald-200 flex items-center justify-between gap-2">
                         <div>
@@ -1839,7 +1866,7 @@
                 </div>
                 <div>
                     <p class="font-bold text-white">منصة MISS/ NERMEEN SAAD التعليمية - الكيمياء والفيزياء</p>
-                    <p class="text-xs text-slate-500">الصف الأول الثانوي • الصف الثاني الثانوي • الصف الثالث الثانوي • <span class="text-emerald-400 font-mono font-bold">v4.2</span></p>
+                    <p class="text-xs text-slate-500">الصف الأول الثانوي • الصف الثاني الثانوي • الصف الثالث الثانوي • <span class="text-emerald-400 font-mono font-bold">v4.3</span></p>
                 </div>
             </div>
             <div class="flex items-center gap-3">
@@ -2199,7 +2226,7 @@
                 priority: 'هام جداً',
                 date: 'اليوم',
                 title: 'فترة تجريبية مجانية مفتوحة لجميع طلاب الثانوية العامة بقرار من MISS/ NERMEEN SAAD',
-                body: 'يمكن لجميع طلاب الصف الأول والثاني والثالث الثانوي معاينة الدروس والفيديوهات وملفات PDF مجاناً خلال الفترة التجريبية المحددة، أو تفعيل الاشتراك السنوي عبر InstaPay.'
+                body: 'يمكن لجميع طلاب الصف الأول والثاني والثالث الثانوي معاينة الدروس والفيديوهات وملفات PDF مجاناً خلال الفترة التجريبية المحددة، أو تفعيل الاشتراك (الشهري أو السنوي) عبر InstaPay.'
             },
             {
                 id: 'al-2',
@@ -2239,9 +2266,11 @@
             subscriptionConfig: {
                 instaPayAddress: 'nermeen.saad@instapay',
                 monthlyPrice: 250,
+                annualPrice: 2000,
                 freeTrialActive: true,
                 freeTrialEndsAt: Date.now() + (3 * 24 * 60 * 60 * 1000)
             },
+            selectedSubPlan: 'monthly',
             tempReceiptImg: '',
             tempReceiptFile: null,
             branding: {
@@ -2518,6 +2547,7 @@
             state.subscriptionConfig = {
                 instaPayAddress: 'nermeen.saad@instapay',
                 monthlyPrice: 250,
+                annualPrice: 2000,
                 freeTrialActive: true,
                 freeTrialEndsAt: Date.now() + (3 * 24 * 60 * 60 * 1000)
             };
@@ -2601,28 +2631,73 @@
             const trialValid = isFreeTrialCurrentlyValid();
 
             if (st && st.isSubscribed) {
+                const planLabel = st.subscriptionPlan === 'annual' ? 'اشتراك سنوي نشط' : (st.subscriptionPlan === 'monthly' ? 'اشتراك شهري نشط' : 'اشتراك نشط');
                 badge.className = 'px-2.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-black';
-                badge.innerHTML = `<i class="fa-solid fa-crown ml-1"></i>اشتراك سنوي نشط (${st.code})`;
-                text.textContent = `أهلاً بك يا ${st.name} — اشتراكك السنوي مفعّل بالكامل لمعاينة جميع الفيديوهات وملفات PDF والامتحانات.`;
+                badge.innerHTML = `<i class="fa-solid fa-crown ml-1"></i>${planLabel} (${st.code})`;
+                text.textContent = `أهلاً بك يا ${st.name} — اشتراكك مفعّل بالكامل لمعاينة جميع الفيديوهات وملفات PDF والامتحانات.`;
             } else if (trialValid) {
                 const diffMs = state.subscriptionConfig.freeTrialEndsAt - Date.now();
                 const hoursLeft = Math.max(1, Math.round(diffMs / (1000 * 60 * 60)));
                 const timeStr = hoursLeft >= 24 ? `${Math.ceil(hoursLeft / 24)} يوم` : `${hoursLeft} ساعة`;
                 badge.className = 'px-2.5 py-0.5 rounded-full bg-amber-500 text-slate-950 font-black';
                 badge.innerHTML = `<i class="fa-solid fa-hourglass-half ml-1"></i>فترة تجريبية مجانية للجميع (متبقي ${timeStr})`;
-                text.textContent = `المنصة مفتوحة للمعاينة مجاناً للجميع بقرار من MISS/ NERMEEN SAAD. يمكنك تفعيل اشتراكك السنوي عبر InstaPay في أي وقت.`;
+                text.textContent = `المنصة مفتوحة للمعاينة مجاناً للجميع بقرار من MISS/ NERMEEN SAAD. يمكنك تفعيل اشتراكك (شهري أو سنوي) عبر InstaPay في أي وقت.`;
             } else {
                 badge.className = 'px-2.5 py-0.5 rounded-full bg-rose-600 text-white font-black';
-                badge.innerHTML = `<i class="fa-solid fa-lock ml-1"></i>اشتراك سنوي مطلوب`;
-                text.textContent = `انتهت الفترة التجريبية المجانية. يرجى التحويل عبر InstaPay وإرفاق صورة الإيصال لفتح معاينة الفيديوهات والمذكرات.`;
+                badge.innerHTML = `<i class="fa-solid fa-lock ml-1"></i>اشتراك مطلوب (شهري أو سنوي)`;
+                text.textContent = `انتهت الفترة التجريبية المجانية. يرجى اختيار باقة الاشتراك (الشهري أو السنوي) والتحويل عبر InstaPay لفتح المنصة.`;
             }
+        }
+
+        function getAnnualPrice() {
+            return Number(state.subscriptionConfig.annualPrice) || 2000;
+        }
+
+        function getMonthlyPrice() {
+            return Number(state.subscriptionConfig.monthlyPrice) || 250;
+        }
+
+        function selectSubscriptionPlan(plan) {
+            state.selectedSubPlan = plan === 'annual' ? 'annual' : 'monthly';
+            const isAnnual = state.selectedSubPlan === 'annual';
+            const mCard = document.getElementById('plan-card-monthly');
+            const aCard = document.getElementById('plan-card-annual');
+            const mCheck = document.getElementById('plan-check-monthly');
+            const aCheck = document.getElementById('plan-check-annual');
+            const priceEl = document.getElementById('modal-sub-price');
+            const labelEl = document.getElementById('modal-sub-plan-label');
+
+            if (mCard && aCard) {
+                mCard.className = !isAnnual
+                    ? 'p-3.5 rounded-2xl border-2 border-indigo-600 bg-indigo-50/80 text-right transition shadow-sm'
+                    : 'p-3.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-400 text-right transition';
+                aCard.className = isAnnual
+                    ? 'p-3.5 rounded-2xl border-2 border-emerald-600 bg-emerald-50/80 text-right transition shadow-sm relative'
+                    : 'p-3.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-emerald-400 text-right transition relative';
+            }
+            if (mCheck && aCheck) {
+                mCheck.className = !isAnnual
+                    ? 'w-4 h-4 rounded-full bg-indigo-600 text-white text-[10px] flex items-center justify-center'
+                    : 'w-4 h-4 rounded-full border border-slate-300 text-white text-[10px] flex items-center justify-center';
+                mCheck.innerHTML = !isAnnual ? '<i class="fa-solid fa-check"></i>' : '';
+                aCheck.className = isAnnual
+                    ? 'w-4 h-4 rounded-full bg-emerald-600 text-white text-[10px] flex items-center justify-center'
+                    : 'w-4 h-4 rounded-full border border-slate-300 text-white text-[10px] flex items-center justify-center';
+                aCheck.innerHTML = isAnnual ? '<i class="fa-solid fa-check"></i>' : '';
+            }
+            if (priceEl) priceEl.textContent = isAnnual ? getAnnualPrice() : getMonthlyPrice();
+            if (labelEl) labelEl.textContent = isAnnual ? 'المبلغ المطلوب (الاشتراك السنوي):' : 'المبلغ المطلوب (الاشتراك الشهري):';
         }
 
         function openSubscriptionModal() {
             const st = getActiveStudentRecord();
-            document.getElementById('modal-sub-price').textContent = state.subscriptionConfig.monthlyPrice;
+            const mEl = document.getElementById('modal-monthly-price');
+            const aEl = document.getElementById('modal-annual-price');
+            if (mEl) mEl.textContent = getMonthlyPrice();
+            if (aEl) aEl.textContent = getAnnualPrice();
+            selectSubscriptionPlan(state.selectedSubPlan || 'monthly');
             document.getElementById('modal-instapay-address').textContent = state.subscriptionConfig.instaPayAddress;
-            document.getElementById('sub-student-name').value = st ? st.name : (state.currentUser?.cleanName || '');
+            document.getElementById('sub-student-name').value = st ? st.name : (state.currentUser?.cleanName && state.currentUser.cleanName !== 'زائر' ? state.currentUser.cleanName : '');
             document.getElementById('sub-student-code').value = st ? st.code : (state.currentUser?.studentCode || '');
             document.getElementById('sub-sender-ref').value = '';
             document.getElementById('sub-receipt-file').value = '';
@@ -2669,12 +2744,15 @@
                 }
             }
 
+            const planType = state.selectedSubPlan === 'annual' ? 'annual' : 'monthly';
+            const amount = planType === 'annual' ? getAnnualPrice() : getMonthlyPrice();
             const newReceipt = {
                 id: 'PAY-' + Math.floor(502 + Math.random() * 490),
                 studentCode,
                 studentName,
                 senderRef,
-                amount: state.subscriptionConfig.monthlyPrice,
+                planType,
+                amount,
                 receiptImg: finalReceiptImg,
                 status: 'pending',
                 submittedAt: new Date().toLocaleString('ar-EG')
@@ -2688,7 +2766,7 @@
             if (window.CloudSync) {
                 window.CloudSync.pushStudentAction(state, 'submitInstaPayReceipt', { receipt: newReceipt });
             }
-            showToast('تم إرسال صورة إيصال التحويل وحفظها للأدمن للمراجعة وتفعيل اشتراكك!', 'emerald');
+            showToast(`تم إرسال إيصال ${planType === 'annual' ? 'الاشتراك السنوي' : 'الاشتراك الشهري'} للأدمن للمراجعة والتفعيل!`, 'emerald');
         }
 
         function activateFreeTrialForAll() {
@@ -2716,12 +2794,15 @@
         function saveInstaPaySettings() {
             if (!state.isTeacherAuthenticated) return;
             const addr = document.getElementById('admin-instapay-handle').value.trim();
-            const price = parseInt(document.getElementById('admin-monthly-price').value, 10) || 250;
+            const monthly = parseInt(document.getElementById('admin-monthly-price').value, 10) || 250;
+            const annualEl = document.getElementById('admin-annual-price');
+            const annual = annualEl ? (parseInt(annualEl.value, 10) || 2000) : getAnnualPrice();
             if (addr) state.subscriptionConfig.instaPayAddress = addr;
-            state.subscriptionConfig.monthlyPrice = price;
+            state.subscriptionConfig.monthlyPrice = monthly;
+            state.subscriptionConfig.annualPrice = annual;
             updateSubscriptionBannerUI();
             persistAdminState('حفظ إعدادات InstaPay...');
-            showToast('تم حفظ بيانات InstaPay وقيمة الاشتراك السنوي!', 'emerald');
+            showToast(`تم حفظ بيانات InstaPay (الشهري: ${monthly} ج.م • السنوي: ${annual} ج.م)!`, 'emerald');
         }
 
         function approveInstaPayReceipt(payId) {
@@ -2730,10 +2811,14 @@
             if (!rec) return;
             rec.status = 'approved';
             const st = state.students.find(s => s.code.toUpperCase() === rec.studentCode.toUpperCase());
-            if (st) st.isSubscribed = true;
+            if (st) {
+                st.isSubscribed = true;
+                st.subscriptionPlan = rec.planType || 'monthly';
+            }
             renderAll();
             persistAdminState('تفعيل اشتراك الطالب...');
-            showToast(`تم قبول الإيصال وتفعيل الاشتراك السنوي للطالب (${rec.studentName})!`, 'emerald');
+            const planAr = rec.planType === 'annual' ? 'الاشتراك السنوي' : 'الاشتراك الشهري';
+            showToast(`تم قبول الإيصال وتفعيل ${planAr} للطالب (${rec.studentName})!`, 'emerald');
         }
 
         function rejectInstaPayReceipt(payId) {
@@ -2753,7 +2838,7 @@
             st.isSubscribed = !st.isSubscribed;
             renderAll();
             persistAdminState('تحديث الاشتراك...');
-            showToast(`${st.isSubscribed ? 'تم تفعيل' : 'تم إيقاف'} الاشتراك السنوي للطالب ${st.name}`, st.isSubscribed ? 'emerald' : 'amber');
+            showToast(`${st.isSubscribed ? 'تم تفعيل' : 'تم إيقاف'} الاشتراك للطالب ${st.name}`, st.isSubscribed ? 'emerald' : 'amber');
         }
 
         function toggleAccountPdfDownload(studentCode) {
@@ -2802,6 +2887,13 @@
             const subsBadge = document.getElementById('badge-subs-count');
             if (subsBadge) subsBadge.textContent = pendingPays;
 
+            const hInp = document.getElementById('admin-instapay-handle');
+            const mInp = document.getElementById('admin-monthly-price');
+            const aInp = document.getElementById('admin-annual-price');
+            if (hInp && document.activeElement !== hInp) hInp.value = state.subscriptionConfig.instaPayAddress || 'nermeen.saad@instapay';
+            if (mInp && document.activeElement !== mInp) mInp.value = getMonthlyPrice();
+            if (aInp && document.activeElement !== aInp) aInp.value = getAnnualPrice();
+
             const trialValid = isFreeTrialCurrentlyValid();
             const statusPill = document.getElementById('admin-trial-status-pill');
             const expiryText = document.getElementById('admin-trial-expiry-text');
@@ -2820,38 +2912,48 @@
 
             const receiptsContainer = document.getElementById('instapay-receipts-list');
             if (receiptsContainer) {
-                receiptsContainer.innerHTML = state.instaPayReceipts.map(rec => `
-                    <div class="p-4 rounded-2xl bg-slate-50 border-2 ${rec.status === 'pending' ? 'border-emerald-300' : 'border-slate-200'} flex flex-col justify-between space-y-3">
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <div class="flex items-center gap-2">
-                                    <span class="font-mono text-xs font-black px-2 py-0.5 rounded bg-slate-900 text-white">${rec.id}</span>
-                                    <span class="font-mono text-xs font-black px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">${rec.studentCode}</span>
+                if (state.instaPayReceipts.length === 0) {
+                    receiptsContainer.innerHTML = `<div class="col-span-full p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs font-bold text-slate-500">لا توجد إيصالات دفع مرسلة حالياً.</div>`;
+                } else {
+                    receiptsContainer.innerHTML = state.instaPayReceipts.map(rec => {
+                        const planBadge = rec.planType === 'annual'
+                            ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px] font-black"><i class="fa-solid fa-crown ml-1 text-amber-500"></i>اشتراك سنوي</span>`
+                            : `<span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 text-[11px] font-black"><i class="fa-regular fa-calendar ml-1"></i>اشتراك شهري</span>`;
+                        return `
+                            <div class="p-4 rounded-2xl bg-slate-50 border-2 ${rec.status === 'pending' ? 'border-emerald-300' : 'border-slate-200'} flex flex-col justify-between space-y-3">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div>
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="font-mono text-xs font-black px-2 py-0.5 rounded bg-slate-900 text-white">${rec.id}</span>
+                                            <span class="font-mono text-xs font-black px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">${rec.studentCode}</span>
+                                            ${planBadge}
+                                        </div>
+                                        <h4 class="font-black text-base text-slate-900 mt-1">${rec.studentName}</h4>
+                                        <p class="text-xs text-slate-600 mt-0.5">بيانات التحويل: <strong>${rec.senderRef}</strong> • المبلغ: <strong class="text-emerald-700">${rec.amount} ج.م</strong></p>
+                                    </div>
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold ${
+                                        rec.status === 'pending' ? 'bg-amber-100 text-amber-900' : rec.status === 'approved' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
+                                    }">
+                                        ${rec.status === 'pending' ? 'بانتظار المراجعة' : rec.status === 'approved' ? 'تم التفعيل ✓' : 'مرفوض ✕'}
+                                    </span>
                                 </div>
-                                <h4 class="font-black text-base text-slate-900 mt-1">${rec.studentName}</h4>
-                                <p class="text-xs text-slate-600 mt-0.5">بيانات التحويل: <strong>${rec.senderRef}</strong> • المبلغ: <strong class="text-emerald-700">${rec.amount} ج.م</strong></p>
+                                <div class="rounded-xl overflow-hidden border border-slate-200 bg-white p-2 text-center">
+                                    <img src="${rec.receiptImg}" alt="صورة إيصال التحويل" class="max-h-48 mx-auto rounded-lg object-contain">
+                                </div>
+                                ${rec.status === 'pending' ? `
+                                    <div class="flex gap-2 pt-1">
+                                        <button type="button" onclick="approveInstaPayReceipt('${rec.id}')" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow">
+                                            <i class="fa-solid fa-check-circle ml-1"></i>تأكيد الإيصال وفتح الاشتراك
+                                        </button>
+                                        <button type="button" onclick="rejectInstaPayReceipt('${rec.id}')" class="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 font-extrabold text-xs">
+                                            رفض
+                                        </button>
+                                    </div>
+                                ` : ''}
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold ${
-                                rec.status === 'pending' ? 'bg-amber-100 text-amber-900' : rec.status === 'approved' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
-                            }">
-                                ${rec.status === 'pending' ? 'بانتظار المراجعة' : rec.status === 'approved' ? 'تم التفعيل ✓' : 'مرفوض ✕'}
-                            </span>
-                        </div>
-                        <div class="rounded-xl overflow-hidden border border-slate-200 bg-white p-2 text-center">
-                            <img src="${rec.receiptImg}" alt="صورة إيصال التحويل" class="max-h-48 mx-auto rounded-lg object-contain">
-                        </div>
-                        ${rec.status === 'pending' ? `
-                            <div class="flex gap-2 pt-1">
-                                <button type="button" onclick="approveInstaPayReceipt('${rec.id}')" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow">
-                                    <i class="fa-solid fa-check-circle ml-1"></i>تأكيد الإيصال وفتح الاشتراك
-                                </button>
-                                <button type="button" onclick="rejectInstaPayReceipt('${rec.id}')" class="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 font-extrabold text-xs">
-                                    رفض
-                                </button>
-                            </div>
-                        ` : ''}
-                    </div>
-                `).join('');
+                        `;
+                    }).join('');
+                }
             }
 
             const tbody = document.getElementById('accounts-permissions-tbody');
@@ -2860,7 +2962,11 @@
                     tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-500 font-bold">لا توجد حسابات مسجلة حالياً.</td></tr>`;
                     return;
                 }
-                tbody.innerHTML = state.students.map(st => `
+                tbody.innerHTML = state.students.map(st => {
+                    const subLabel = st.isSubscribed
+                        ? (st.subscriptionPlan === 'annual' ? 'مشترك (سنوي)' : st.subscriptionPlan === 'monthly' ? 'مشترك (شهري)' : 'مشترك')
+                        : 'غير مشترك';
+                    return `
                     <tr class="hover:bg-slate-50 transition">
                         <td class="py-3 px-3 font-mono font-black text-indigo-700">${st.code}</td>
                         <td class="py-3 px-3">
@@ -2872,7 +2978,7 @@
                             <button type="button" onclick="toggleAccountSubscription('${st.code}')" class="px-2.5 py-1 rounded-full text-xs font-extrabold transition ${
                                 st.isSubscribed ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-slate-200 text-slate-700'
                             }">
-                                ${st.isSubscribed ? '<i class="fa-solid fa-crown ml-1 text-amber-500"></i>مشترك' : '<i class="fa-solid fa-lock ml-1"></i>غير مشترك'}
+                                ${st.isSubscribed ? `<i class="fa-solid fa-crown ml-1 text-amber-500"></i>${subLabel}` : '<i class="fa-solid fa-lock ml-1"></i>غير مشترك'}
                             </button>
                         </td>
                         <td class="py-3 px-3 text-center">
@@ -2895,7 +3001,8 @@
                             </button>
                         </td>
                     </tr>
-                `).join('');
+                `;
+                }).join('');
             }
         }
 
@@ -3958,7 +4065,7 @@
 
         function openContentViewer(id) {
             if (!canCurrentUserPreviewContent()) {
-                showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك السنوي عبر InstaPay للاطلاع على الملخصات والمراجعات.', 'amber');
+                showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك (الشهري أو السنوي) عبر InstaPay للاطلاع على الملخصات والمراجعات.', 'amber');
                 openSubscriptionModal();
                 return;
             }
@@ -4099,7 +4206,7 @@
 
         function openPdfViewer(pdfId) {
             if (!canCurrentUserPreviewContent()) {
-                showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك السنوي عبر InstaPay لمعاينة ملفات PDF.', 'amber');
+                showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك (الشهري أو السنوي) عبر InstaPay لمعاينة ملفات PDF.', 'amber');
                 openSubscriptionModal();
                 return;
             }
@@ -4358,7 +4465,7 @@
 
         function openVideoPlayer(vidId) {
             if (!canCurrentUserPreviewContent()) {
-                showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك السنوي عبر InstaPay لمشاهدة فيديوهات الشرح.', 'amber');
+                showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك (الشهري أو السنوي) عبر InstaPay لمشاهدة فيديوهات الشرح.', 'amber');
                 openSubscriptionModal();
                 return;
             }
@@ -4735,7 +4842,7 @@
 
         function startQuiz(examId) {
             if (!canCurrentUserPreviewContent()) {
-                showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك السنوي عبر InstaPay لأداء الامتحانات.', 'amber');
+                showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك (الشهري أو السنوي) عبر InstaPay لأداء الامتحانات.', 'amber');
                 openSubscriptionModal();
                 return;
             }
@@ -5297,7 +5404,7 @@
             manualForceSyncNow, triggerCloudDriveBackup, copyShareableCloudLink, openDriveFolderShortcut,
             setRole, requestTeacherAccess, toggleAdminPassVisibility, handleTeacherSecretLogin,
             logoutTeacher, openTeacherSecurityModal, handleUpdateAdminCredentials,
-            openSubscriptionModal, previewInstaPayReceiptFile, handleSubmitInstaPayReceipt,
+            openSubscriptionModal, selectSubscriptionPlan, previewInstaPayReceiptFile, handleSubmitInstaPayReceipt,
             activateFreeTrialForAll, disableFreeTrialForAll, saveInstaPaySettings,
             approveInstaPayReceipt, rejectInstaPayReceipt, toggleAccountSubscription,
             toggleAccountPdfDownload, toggleAccountVideoDownload, deleteStudentAccountCompletely,

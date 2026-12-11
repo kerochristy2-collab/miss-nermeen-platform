@@ -4,7 +4,7 @@
  * while keeping Google Apps Script / Google Drive API calls live (never cached).
  */
 
-const CACHE_VERSION = 'miss-nermeen-pwa-v1.0.6';
+const CACHE_VERSION = 'miss-nermeen-pwa-v1.0.7';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
