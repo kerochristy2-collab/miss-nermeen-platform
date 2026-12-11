@@ -10,7 +10,7 @@
  */
 window.PLATFORM_CLOUD_CONFIG = {
   // ضع رابط Google Apps Script Web App هنا بعد خطوة النشر (تستغرق دقيقتين)
-  scriptUrl: '',
+  scriptUrl: 'https://script.google.com/macros/s/AKfycbwYaCT4XG0sjPx7_BEMxDwCzharn3u6cq99IV40HzVFlRtH5_GY80Vj6C1SiLDjdt88/exec',
 
   // مفتاح حماية اختياري (يجب أن يطابق PLATFORM_API_KEY داخل Code.gs إن تم تفعيله)
   apiKey: '',
