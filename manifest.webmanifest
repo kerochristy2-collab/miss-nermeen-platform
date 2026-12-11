@@ -1,0 +1,62 @@
+{
+  "id": "./",
+  "name": "منصة MISS/ NERMEEN SAAD | الكيمياء والفيزياء",
+  "short_name": "MISS NERMEEN",
+  "description": "المنصة التعليمية الشاملة للكيمياء والفيزياء للمرحلة الثانوية — المراجعات، مذكرات PDF، فيديوهات الشرح المحمية، الامتحانات الإلكترونية، وتقارير أولياء الأمور.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "categories": ["education", "books"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "المراجعات والقوانين",
+      "short_name": "المراجعات",
+      "url": "./index.html#curriculum",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "ملفات PDF للطلبة",
+      "short_name": "PDF",
+      "url": "./index.html#pdfs",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "فيديوهات الشرح",
+      "short_name": "الفيديوهات",
+      "url": "./index.html#videos",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "الامتحانات الإلكترونية",
+      "short_name": "الامتحانات",
+      "url": "./index.html#exams",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
