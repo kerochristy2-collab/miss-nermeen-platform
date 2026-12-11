@@ -274,7 +274,7 @@
             <div class="flex items-center gap-2">
                 <button type="button" onclick="openSubscriptionModal()" class="px-3.5 py-1 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-black transition shadow flex items-center gap-1.5">
                     <i class="fa-solid fa-wallet"></i>
-                    <span>تفعيل الاشتراك الشهري (InstaPay)</span>
+                    <span>تفعيل الاشتراك السنوي (InstaPay)</span>
                 </button>
             </div>
         </div>
@@ -335,6 +335,10 @@
                 <button type="button" onclick="openCloudSettingsModal()" class="bg-sky-900 text-white hover:bg-sky-950 px-3 py-1.5 rounded-lg text-xs font-extrabold shadow-sm transition flex items-center gap-1.5 border border-sky-400/40">
                     <i class="fa-brands fa-google-drive text-amber-300"></i>
                     <span>إعدادات Google Drive والمزامنة</span>
+                </button>
+                <button type="button" onclick="clearAllDemoContent()" class="bg-rose-900 text-white hover:bg-rose-950 px-3 py-1.5 rounded-lg text-xs font-extrabold shadow-sm transition flex items-center gap-1.5 border border-rose-400/40">
+                    <i class="fa-solid fa-broom"></i>
+                    <span>حذف المحتوى التجريبي</span>
                 </button>
                 <button type="button" onclick="openTeacherSecurityModal()" class="bg-slate-800 text-amber-300 hover:bg-slate-950 px-3 py-1.5 rounded-lg text-xs font-extrabold shadow-sm transition border border-amber-400/30">
                     <i class="fa-solid fa-shield-halved ml-1"></i>باسورد الأدمن
@@ -733,9 +737,9 @@
                     <div>
                         <h3 class="text-lg sm:text-xl font-black text-slate-900 flex items-center gap-2">
                             <i class="fa-solid fa-receipt text-emerald-600"></i>
-                            <span>إيصالات الاشتراك الشهري عبر إنستا باي (InstaPay)</span>
+                            <span>إيصالات الاشتراك السنوي عبر إنستا باي (InstaPay)</span>
                         </h3>
-                        <p class="text-xs text-slate-500 mt-0.5">راجعي صورة إيصال التحويل المرفقة من الطالب لتفعيل اشتراكه الشهري في المنصة.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">راجعي صورة إيصال التحويل المرفقة من الطالب لتفعيل اشتراكه السنوي في المنصة.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
                         <span class="text-xs font-extrabold text-slate-700">حساب InstaPay:</span>
@@ -797,7 +801,7 @@
                     <span class="text-[11px] font-extrabold text-amber-300">منصة MISS/ NERMEEN SAAD المدفوعة</span>
                     <h3 class="text-lg font-black flex items-center gap-2 mt-0.5">
                         <i class="fa-solid fa-wallet"></i>
-                        <span>تفعيل الاشتراك الشهري عبر InstaPay</span>
+                        <span>تفعيل الاشتراك السنوي عبر InstaPay</span>
                     </h3>
                 </div>
                 <button type="button" onclick="closeModal('modal-subscription')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">
@@ -808,8 +812,8 @@
             <form id="form-instapay-submit" onsubmit="handleSubmitInstaPayReceipt(event)" class="p-6 overflow-y-auto space-y-4">
                 <div class="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-300 space-y-2">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-extrabold text-emerald-950">قيمة الاشتراك الشهري للمنصة:</span>
-                        <span class="text-lg font-black text-emerald-700"><span id="modal-sub-price">250</span> ج.م / شهرياً</span>
+                        <span class="text-xs font-extrabold text-emerald-950">قيمة الاشتراك السنوي للمنصة:</span>
+                        <span class="text-lg font-black text-emerald-700"><span id="modal-sub-price">250</span> ج.م / سنوياً</span>
                     </div>
                     <div class="p-3 rounded-xl bg-white border border-emerald-200 flex items-center justify-between gap-2">
                         <div>
@@ -1835,7 +1839,7 @@
                 </div>
                 <div>
                     <p class="font-bold text-white">منصة MISS/ NERMEEN SAAD التعليمية - الكيمياء والفيزياء</p>
-                    <p class="text-xs text-slate-500">الصف الأول الثانوي • الصف الثاني الثانوي • الصف الثالث الثانوي • <span class="text-emerald-400 font-mono font-bold">v4.0</span></p>
+                    <p class="text-xs text-slate-500">الصف الأول الثانوي • الصف الثاني الثانوي • الصف الثالث الثانوي • <span class="text-emerald-400 font-mono font-bold">v4.2</span></p>
                 </div>
             </div>
             <div class="flex items-center gap-3">
@@ -2195,7 +2199,7 @@
                 priority: 'هام جداً',
                 date: 'اليوم',
                 title: 'فترة تجريبية مجانية مفتوحة لجميع طلاب الثانوية العامة بقرار من MISS/ NERMEEN SAAD',
-                body: 'يمكن لجميع طلاب الصف الأول والثاني والثالث الثانوي معاينة الدروس والفيديوهات وملفات PDF مجاناً خلال الفترة التجريبية المحددة، أو تفعيل الاشتراك الشهري عبر InstaPay.'
+                body: 'يمكن لجميع طلاب الصف الأول والثاني والثالث الثانوي معاينة الدروس والفيديوهات وملفات PDF مجاناً خلال الفترة التجريبية المحددة، أو تفعيل الاشتراك السنوي عبر InstaPay.'
             },
             {
                 id: 'al-2',
@@ -2313,6 +2317,33 @@
                 return true;
             }
             return false;
+        }
+
+        function clearAllDemoContent() {
+            if (!state.isTeacherAuthenticated || state.role !== 'teacher') {
+                showToast('هذا الإجراء متاح للأدمن فقط!', 'rose');
+                return;
+            }
+            if (!confirm('هل تريد حذف كل المحتوى التجريبي (المراجعات والقوانين والـ PDF والفيديوهات والامتحانات والتنبيهات التجريبية)؟\n\nملاحظة: أي محتوى حقيقي قمت بإضافته بنفسك سيبقى محفوظاً ولن يُحذف.')) {
+                return;
+            }
+
+            const demoCurIds = new Set(['c-1', 'c-2', 'c-3', 'p-1', 'p-2', 'p-3']);
+            const demoPdfIds = new Set(['pdf-1', 'pdf-2', 'pdf-3', 'pdf-4', 'pdf-5', 'pdf-6']);
+            const demoVidIds = new Set(['vid-1', 'vid-2', 'vid-3', 'vid-4', 'vid-5', 'vid-6']);
+            const demoExamIds = new Set(['ex-chem-1', 'ex-phys-1', 'ex-chem-2', 'ex-phys-2', 'ex-chem-3', 'ex-phys-3']);
+            const demoAlertIds = new Set(['al-1', 'al-2']);
+
+            state.curriculum = (state.curriculum || []).filter(i => !demoCurIds.has(i.id));
+            state.pdfs = (state.pdfs || []).filter(p => !demoPdfIds.has(p.id));
+            state.videos = (state.videos || []).filter(v => !demoVidIds.has(v.id));
+            state.exams = (state.exams || []).filter(e => !demoExamIds.has(e.id));
+            state.alerts = (state.alerts || []).filter(a => !demoAlertIds.has(a.id));
+            purgeLegacyDemoAccounts(true);
+
+            renderAll();
+            persistAdminState('حذف المحتوى التجريبي بالكامل...');
+            showToast('تم حذف كل المحتوى التجريبي ومزامنته على Google Drive وكل الأجهزة بنجاح!', 'emerald');
         }
 
         function persistAdminState(reasonLabel = '') {
@@ -2571,18 +2602,18 @@
 
             if (st && st.isSubscribed) {
                 badge.className = 'px-2.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-black';
-                badge.innerHTML = `<i class="fa-solid fa-crown ml-1"></i>اشتراك شهري نشط (${st.code})`;
-                text.textContent = `أهلاً بك يا ${st.name} — اشتراكك الشهري مفعّل بالكامل لمعاينة جميع الفيديوهات وملفات PDF والامتحانات.`;
+                badge.innerHTML = `<i class="fa-solid fa-crown ml-1"></i>اشتراك سنوي نشط (${st.code})`;
+                text.textContent = `أهلاً بك يا ${st.name} — اشتراكك السنوي مفعّل بالكامل لمعاينة جميع الفيديوهات وملفات PDF والامتحانات.`;
             } else if (trialValid) {
                 const diffMs = state.subscriptionConfig.freeTrialEndsAt - Date.now();
                 const hoursLeft = Math.max(1, Math.round(diffMs / (1000 * 60 * 60)));
                 const timeStr = hoursLeft >= 24 ? `${Math.ceil(hoursLeft / 24)} يوم` : `${hoursLeft} ساعة`;
                 badge.className = 'px-2.5 py-0.5 rounded-full bg-amber-500 text-slate-950 font-black';
                 badge.innerHTML = `<i class="fa-solid fa-hourglass-half ml-1"></i>فترة تجريبية مجانية للجميع (متبقي ${timeStr})`;
-                text.textContent = `المنصة مفتوحة للمعاينة مجاناً للجميع بقرار من MISS/ NERMEEN SAAD. يمكنك تفعيل اشتراكك الشهري عبر InstaPay في أي وقت.`;
+                text.textContent = `المنصة مفتوحة للمعاينة مجاناً للجميع بقرار من MISS/ NERMEEN SAAD. يمكنك تفعيل اشتراكك السنوي عبر InstaPay في أي وقت.`;
             } else {
                 badge.className = 'px-2.5 py-0.5 rounded-full bg-rose-600 text-white font-black';
-                badge.innerHTML = `<i class="fa-solid fa-lock ml-1"></i>اشتراك شهري مطلوب`;
+                badge.innerHTML = `<i class="fa-solid fa-lock ml-1"></i>اشتراك سنوي مطلوب`;
                 text.textContent = `انتهت الفترة التجريبية المجانية. يرجى التحويل عبر InstaPay وإرفاق صورة الإيصال لفتح معاينة الفيديوهات والمذكرات.`;
             }
         }
@@ -2690,7 +2721,7 @@
             state.subscriptionConfig.monthlyPrice = price;
             updateSubscriptionBannerUI();
             persistAdminState('حفظ إعدادات InstaPay...');
-            showToast('تم حفظ بيانات InstaPay وقيمة الاشتراك الشهري!', 'emerald');
+            showToast('تم حفظ بيانات InstaPay وقيمة الاشتراك السنوي!', 'emerald');
         }
 
         function approveInstaPayReceipt(payId) {
@@ -2702,7 +2733,7 @@
             if (st) st.isSubscribed = true;
             renderAll();
             persistAdminState('تفعيل اشتراك الطالب...');
-            showToast(`تم قبول الإيصال وتفعيل الاشتراك الشهري للطالب (${rec.studentName})!`, 'emerald');
+            showToast(`تم قبول الإيصال وتفعيل الاشتراك السنوي للطالب (${rec.studentName})!`, 'emerald');
         }
 
         function rejectInstaPayReceipt(payId) {
@@ -2722,7 +2753,7 @@
             st.isSubscribed = !st.isSubscribed;
             renderAll();
             persistAdminState('تحديث الاشتراك...');
-            showToast(`${st.isSubscribed ? 'تم تفعيل' : 'تم إيقاف'} الاشتراك الشهري للطالب ${st.name}`, st.isSubscribed ? 'emerald' : 'amber');
+            showToast(`${st.isSubscribed ? 'تم تفعيل' : 'تم إيقاف'} الاشتراك السنوي للطالب ${st.name}`, st.isSubscribed ? 'emerald' : 'amber');
         }
 
         function toggleAccountPdfDownload(studentCode) {
@@ -3915,10 +3946,10 @@
                             </ul>
                         </div>
                         <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
-                            <button type="button" onclick="openContentViewer('${item.id}')" class="w-full py-2 px-4 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white font-bold text-xs transition flex items-center justify-center gap-2">
+                            <button type="button" onclick="openContentViewer('${item.id}')" class="flex-1 py-2 px-4 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white font-bold text-xs transition flex items-center justify-center gap-2">
                                 <i class="fa-solid fa-expand"></i><span>عرض الملخص الكامل</span>
                             </button>
-                            ${state.role === 'teacher' ? `<button type="button" onclick="deleteCurriculumItem('${item.id}')" class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                            ${state.role === 'teacher' ? `<button type="button" onclick="deleteCurriculumItem('${item.id}')" title="حذف المراجعة أو الملخص" class="py-2 px-3 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-xs transition flex items-center gap-1 shrink-0"><i class="fa-solid fa-trash-can"></i><span>حذف</span></button>` : ''}
                         </div>
                     </div>
                 `;
@@ -3927,7 +3958,7 @@
 
         function openContentViewer(id) {
             if (!canCurrentUserPreviewContent()) {
-                showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك الشهري عبر InstaPay للاطلاع على الملخصات والمراجعات.', 'amber');
+                showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك السنوي عبر InstaPay للاطلاع على الملخصات والمراجعات.', 'amber');
                 openSubscriptionModal();
                 return;
             }
@@ -3970,10 +4001,14 @@
         }
 
         function deleteCurriculumItem(id) {
+            if (state.role !== 'teacher') return;
+            const target = state.curriculum.find(i => i.id === id);
+            if (!target) return;
+            if (!confirm(`هل تريد حذف "${target.title}" نهائياً من جميع الأجهزة؟`)) return;
             state.curriculum = state.curriculum.filter(i => i.id !== id);
             renderCurriculumItems();
-            persistAdminState('حذف ملخص...');
-            showToast('تم حذف الملخص', 'amber');
+            persistAdminState('حذف مراجعة/ملخص...');
+            showToast('تم حذف المراجعة/الملخص ومزامنة الحذف على جميع الأجهزة!', 'amber');
         }
 
         function openAddContentModal() {
@@ -4055,7 +4090,7 @@
                                 <i class="fa-solid ${canPreview ? 'fa-eye' : 'fa-lock'}"></i>
                                 <span>${canPreview ? (canDownload ? 'معاينة وتحميل PDF' : 'معاينة الملف داخل المنصة فقط') : 'اشترك لفتح المعاينة'}</span>
                             </button>
-                            ${state.role === 'teacher' ? `<button type="button" onclick="deletePdfItem('${p.id}')" class="p-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                            ${state.role === 'teacher' ? `<button type="button" onclick="deletePdfItem('${p.id}')" title="حذف ملف PDF" class="py-2 px-3 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-xs transition flex items-center gap-1 shrink-0"><i class="fa-solid fa-trash-can"></i><span>حذف</span></button>` : ''}
                         </div>
                     </div>
                 `;
@@ -4064,7 +4099,7 @@
 
         function openPdfViewer(pdfId) {
             if (!canCurrentUserPreviewContent()) {
-                showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك الشهري عبر InstaPay لمعاينة ملفات PDF.', 'amber');
+                showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك السنوي عبر InstaPay لمعاينة ملفات PDF.', 'amber');
                 openSubscriptionModal();
                 return;
             }
@@ -4308,7 +4343,7 @@
                                 <i class="fa-solid ${canPreview ? 'fa-circle-play' : 'fa-lock'}"></i>
                                 <span>${canPreview ? (canDownloadVid ? 'مشاهدة وتحميل الفيديو' : 'مشاهدة الفيديو (بدون تحميل)') : 'تفعيل الاشتراك للمشاهدة'}</span>
                             </button>
-                            ${state.role === 'teacher' ? `<button type="button" onclick="deleteVideoItem('${v.id}')" class="p-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                            ${state.role === 'teacher' ? `<button type="button" onclick="deleteVideoItem('${v.id}')" title="حذف الفيديو" class="py-2 px-3 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-xs transition flex items-center gap-1 shrink-0"><i class="fa-solid fa-trash-can"></i><span>حذف</span></button>` : ''}
                         </div>
                     </div>
                 `;
@@ -4323,7 +4358,7 @@
 
         function openVideoPlayer(vidId) {
             if (!canCurrentUserPreviewContent()) {
-                showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك الشهري عبر InstaPay لمشاهدة فيديوهات الشرح.', 'amber');
+                showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك السنوي عبر InstaPay لمشاهدة فيديوهات الشرح.', 'amber');
                 openSubscriptionModal();
                 return;
             }
@@ -4700,7 +4735,7 @@
 
         function startQuiz(examId) {
             if (!canCurrentUserPreviewContent()) {
-                showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك الشهري عبر InstaPay لأداء الامتحانات.', 'amber');
+                showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك السنوي عبر InstaPay لأداء الامتحانات.', 'amber');
                 openSubscriptionModal();
                 return;
             }
@@ -5272,7 +5307,7 @@
             handleSaveBranding, openAuthModal, switchAuthTab, toggleRegisterFields, handleRegisterAccount,
             approveRegistrationRequest, rejectRegistrationRequest, handleActivateWithAdminCode,
             handleLoginAccount, copyCurrentStudentCode, copyIssuedStudentCode,
-            copyTextToClipboard, resetDemoData, switchMainTab, setGradeFilter, setSubjectFilter,
+            copyTextToClipboard, resetDemoData, clearAllDemoContent, switchMainTab, setGradeFilter, setSubjectFilter,
             setCurriculumSubTab, renderCurriculumItems, openContentViewer, deleteCurriculumItem,
             openAddContentModal, handleSaveNewContent, openPdfViewer, downloadGeneratedPdfSummary,
             openAddPdfModal, handleSaveNewPdf, deletePdfItem, openVideoPlayer, closeVideoPlayerModal,
