@@ -16,6 +16,9 @@
   const PERSISTENT_STATE_KEYS = [
     'adminCredentials',
     'subscriptionConfig',
+    'securityConfig',
+    'securityViolations',
+    'lockedAccounts',
     'branding',
     'curriculum',
     'pdfs',
@@ -166,6 +169,9 @@
       if (updatedSt) {
         stateObj.currentUser.grade = updatedSt.grade;
         stateObj.currentUser.cleanName = updatedSt.name;
+        if (Array.isArray(updatedSt.allowedSubjects)) {
+          stateObj.currentUser.allowedSubjects = updatedSt.allowedSubjects.slice();
+        }
       }
     }
   }
@@ -394,6 +400,59 @@
     } catch (err) {
       console.warn('Student action sync failed:', err);
       updateSyncBadgeUI('offline', 'محفوظ محلياً (تعذر الاتصال)');
+      return { ok: false, error: err.message };
+    }
+  }
+
+  async function syncSecurityEventToCloud(stateObj, violationObj, lockEntry) {
+    saveStateLocally(stateObj);
+    saveSessionLocally(stateObj);
+
+    if (!hasCloudBackend()) {
+      return { ok: true, localOnly: true };
+    }
+
+    try {
+      const resp = await gasGet('getState');
+      if (resp.folders) cloudMeta.folders = resp.folders;
+
+      const baseData = (!resp.empty && resp.data && typeof resp.data === 'object')
+        ? Object.assign({}, resp.data)
+        : extractPersistableState(stateObj);
+
+      const remoteViolations = Array.isArray(baseData.securityViolations) ? baseData.securityViolations.slice() : [];
+      if (violationObj && violationObj.id) {
+        if (!remoteViolations.some((v) => v && v.id === violationObj.id)) {
+          remoteViolations.unshift(violationObj);
+        }
+      }
+      baseData.securityViolations = remoteViolations.slice(0, 150);
+
+      const remoteLocks = (baseData.lockedAccounts && typeof baseData.lockedAccounts === 'object' && !Array.isArray(baseData.lockedAccounts))
+        ? Object.assign({}, baseData.lockedAccounts)
+        : {};
+      if (lockEntry && lockEntry.studentCode) {
+        const lockKey = String(lockEntry.studentCode).trim().toUpperCase();
+        remoteLocks[lockKey] = lockEntry;
+      }
+      baseData.lockedAccounts = remoteLocks;
+
+      stateObj.securityViolations = baseData.securityViolations;
+      stateObj.lockedAccounts = baseData.lockedAccounts;
+      saveStateLocally(stateObj);
+
+      const saved = await gasPost({
+        action: 'saveState',
+        data: baseData
+      });
+      cloudMeta.remoteVersion = Number(saved.version || cloudMeta.remoteVersion + 1);
+      localStorage.setItem(LS_VERSION_KEY, String(cloudMeta.remoteVersion));
+      if (saved.folders) cloudMeta.folders = saved.folders;
+      cloudMeta.isConnected = true;
+      cloudMeta.lastSyncedAt = Date.now();
+      return { ok: true, version: cloudMeta.remoteVersion };
+    } catch (err) {
+      console.warn('Security event sync failed (kept locally):', err);
       return { ok: false, error: err.message };
     }
   }
@@ -648,6 +707,7 @@
     pullFromCloud,
     pushStateToCloud,
     pushStudentAction,
+    syncSecurityEventToCloud,
     uploadFileToGoogleDrive,
     deleteDriveFileIfAny,
     createCloudBackup,

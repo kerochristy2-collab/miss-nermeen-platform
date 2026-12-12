@@ -1,0 +1,1459 @@
+/**
+ * Platform Intellectual Property & Anti-Capture Security Shield
+ * منصة MISS/ NERMEEN SAAD — درع حماية الملكية الفكرية الشامل (v5.0)
+ *
+ * Layers:
+ * 1. Global & Stage-scoped dynamic forensic watermarks (tiled diagonal canvas + roaming live badge)
+ * 2. Instant Blackout Privacy Curtain on focus loss, tab switch, screenshot keys, DevTools, Print, or Screen Capture API
+ * 3. Protected Fullscreen Stage Wrapper (prevents raw video/iframe fullscreen that drops watermarks)
+ * 4. Keyboard, Mouse, Touch, Clipboard, Print, PiP, AirPlay & Clickjacking lockdown
+ * 5. DOM Tamper Watchdog (MutationObserver + periodic integrity verification)
+ * 6. Strike counter, automatic account/device lockout, & CloudSync violation reporting
+ */
+(function () {
+  const LS_STRIKES_KEY = 'miss_nermeen_ip_strikes_v1';
+  const LS_DEVICE_LOCK_KEY = 'miss_nermeen_ip_device_lock_v1';
+
+  const DEFAULT_SECURITY_CONFIG = {
+    strictIpLock: true,
+    blockScreenshots: true,
+    blurOnFocusLoss: true,
+    dynamicWatermark: true,
+    blockDevTools: true,
+    blockScreenCaptureApi: true,
+    watermarkOpacity: 0.16,
+    maxStrikesBeforeLock: 5,
+    exemptTeacherAdmin: true
+  };
+
+  let stateRef = null;
+  let initialized = false;
+  let isInternalDomUpdate = false;
+  let blackoutActive = false;
+  let currentBlackoutOpts = null;
+  let lastWatermarkKey = '';
+  let lastWatermarkDataUrl = '';
+  let lastViolationStamp = {};
+  let devToolsConsecutiveHits = 0;
+  let roamTimer = null;
+  let clockTimer = null;
+  let watchdogTimer = null;
+  let mutationObserver = null;
+  let nativePrintFn = null;
+
+  const sessionStamp = Math.random().toString(36).slice(2, 8).toUpperCase();
+  const activeStages = new Map(); // wrapperId -> { title, roamTimer, clockTimer }
+
+  const isTouchDevice = Boolean(
+    ('ontouchstart' in window) ||
+    (navigator.maxTouchPoints && navigator.maxTouchPoints > 0)
+  );
+
+  let desktopBaseline = {
+    outerW: window.outerWidth || 0,
+    outerH: window.outerHeight || 0,
+    innerW: window.innerWidth || 0,
+    innerH: window.innerHeight || 0,
+    dpr: window.devicePixelRatio || 1
+  };
+
+  /* ------------------------------------------------------------------------ */
+  /* State & Config Helpers                                                   */
+  /* ------------------------------------------------------------------------ */
+
+  function ensureSecurityState(stateObj) {
+    if (!stateObj || typeof stateObj !== 'object') return;
+    if (!stateObj.securityConfig || typeof stateObj.securityConfig !== 'object') {
+      stateObj.securityConfig = Object.assign({}, DEFAULT_SECURITY_CONFIG);
+    } else {
+      stateObj.securityConfig = Object.assign({}, DEFAULT_SECURITY_CONFIG, stateObj.securityConfig);
+    }
+    if (!Array.isArray(stateObj.securityViolations)) {
+      stateObj.securityViolations = [];
+    }
+    if (!stateObj.lockedAccounts || typeof stateObj.lockedAccounts !== 'object' || Array.isArray(stateObj.lockedAccounts)) {
+      stateObj.lockedAccounts = {};
+    }
+  }
+
+  function getConfig() {
+    if (stateRef) ensureSecurityState(stateRef);
+    return (stateRef && stateRef.securityConfig) ? stateRef.securityConfig : DEFAULT_SECURITY_CONFIG;
+  }
+
+  function isAdminExempt() {
+    if (!stateRef) return false;
+    const cfg = getConfig();
+    return Boolean(
+      stateRef.role === 'teacher' &&
+      stateRef.isTeacherAuthenticated === true &&
+      cfg.exemptTeacherAdmin !== false
+    );
+  }
+
+  function getIdentity() {
+    const user = stateRef && stateRef.currentUser ? stateRef.currentUser : null;
+    const rawCode = (user && user.studentCode) || (stateRef && stateRef.activeStudentCode) || '';
+    const code = String(rawCode || '').trim().toUpperCase();
+    const cleanName = (user && (user.cleanName || user.name)) || 'زائر غير مسجل';
+    const role = (stateRef && stateRef.role) || 'student';
+    return {
+      code: code || 'GUEST',
+      hasCode: Boolean(code),
+      name: String(cleanName).replace(/[<>]/g, '').trim() || 'طالب',
+      role
+    };
+  }
+
+  function getStrikeMap() {
+    try {
+      const raw = localStorage.getItem(LS_STRIKES_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveStrikeMap(map) {
+    try {
+      localStorage.setItem(LS_STRIKES_KEY, JSON.stringify(map));
+    } catch (e) {}
+  }
+
+  function getStrikeCount(codeOverride) {
+    const key = codeOverride || getIdentity().code;
+    const map = getStrikeMap();
+    return Number(map[key] || 0);
+  }
+
+  function setStrikeCount(codeKey, val) {
+    const map = getStrikeMap();
+    map[codeKey] = Math.max(0, Number(val || 0));
+    saveStrikeMap(map);
+  }
+
+  function getLocalDeviceLock() {
+    try {
+      const raw = localStorage.getItem(LS_DEVICE_LOCK_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return (parsed && typeof parsed === 'object') ? parsed : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function setLocalDeviceLock(lockObj) {
+    try {
+      if (lockObj) {
+        localStorage.setItem(LS_DEVICE_LOCK_KEY, JSON.stringify(lockObj));
+      } else {
+        localStorage.removeItem(LS_DEVICE_LOCK_KEY);
+      }
+    } catch (e) {}
+  }
+
+  function isCurrentAccountLocked() {
+    if (isAdminExempt()) return false;
+    ensureSecurityState(stateRef);
+    const id = getIdentity();
+    if (id.hasCode && stateRef && stateRef.lockedAccounts && stateRef.lockedAccounts[id.code]) {
+      return true;
+    }
+    const devLock = getLocalDeviceLock();
+    if (devLock && !id.hasCode && devLock.code === 'GUEST') {
+      return true;
+    }
+    return false;
+  }
+
+  function getLockRecordForCurrentUser() {
+    ensureSecurityState(stateRef);
+    const id = getIdentity();
+    if (id.hasCode && stateRef && stateRef.lockedAccounts && stateRef.lockedAccounts[id.code]) {
+      return stateRef.lockedAccounts[id.code];
+    }
+    const devLock = getLocalDeviceLock();
+    if (devLock && !id.hasCode && devLock.code === 'GUEST') {
+      return devLock;
+    }
+    return null;
+  }
+
+  function getDeviceSummary() {
+    const ua = navigator.userAgent || '';
+    if (/iphone|ipad|ipod/i.test(ua)) return 'iOS Mobile';
+    if (/android/i.test(ua)) return 'Android';
+    if (/windows/i.test(ua)) return 'Windows PC';
+    if (/macintosh|mac os/i.test(ua)) return 'Mac';
+    if (/linux/i.test(ua)) return 'Linux';
+    return 'Browser';
+  }
+
+  function getCurrentActiveContentTitle() {
+    const checkModal = (modalId, titleId, fallback) => {
+      const m = document.getElementById(modalId);
+      if (m && !m.classList.contains('hidden')) {
+        const t = document.getElementById(titleId);
+        return (t && t.textContent.trim()) || fallback;
+      }
+      return '';
+    };
+    return (
+      checkModal('modal-video-player', 'video-modal-title', 'فيديو شرح') ||
+      checkModal('modal-pdf-viewer', 'pdf-modal-title', 'ملف PDF') ||
+      checkModal('modal-content-viewer', 'viewer-title', 'ملخص / مراجعة') ||
+      checkModal('modal-quiz-engine', 'quiz-title', 'امتحان إلكتروني') ||
+      'تصفح المنصة'
+    );
+  }
+
+  function formatTimestampClock() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+
+  function formatTimestampDateTime() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function notifyToast(msg, color) {
+    if (typeof window.showToast === 'function') {
+      window.showToast(msg, color || 'rose');
+    }
+  }
+
+  function isEditableTarget(target) {
+    if (!target) return false;
+    const el = target.nodeType === 3 ? target.parentElement : target;
+    if (!el || typeof el.closest !== 'function') return false;
+    const editable = el.closest('input, textarea, select, [contenteditable="true"]');
+    if (!editable) return false;
+    if (editable.closest('.hidden')) return false;
+    return true;
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* Multi-Layer Dynamic Watermark Rendering                                  */
+  /* ------------------------------------------------------------------------ */
+
+  function generateWatermarkDataUrl(forceRefresh) {
+    const cfg = getConfig();
+    const id = getIdentity();
+    const dateMinute = formatTimestampDateTime();
+    const opacity = Math.min(0.45, Math.max(0.06, Number(cfg.watermarkOpacity || 0.16)));
+    const key = `${id.name}|${id.code}|${dateMinute}|${opacity}|${sessionStamp}`;
+    if (!forceRefresh && key === lastWatermarkKey && lastWatermarkDataUrl) {
+      return lastWatermarkDataUrl;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 360;
+    canvas.height = 240;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return '';
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate((-26 * Math.PI) / 180);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // Dual-contrast strokes so watermark remains visible over both white PDFs and black videos
+    ctx.font = 'bold 14px Cairo, Tajawal, sans-serif';
+    ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.5, opacity * 1.4)})`;
+    ctx.lineWidth = 2;
+    ctx.strokeText(`${id.name} • ${id.code}`, 0, -20);
+    ctx.fillStyle = `rgba(185, 28, 28, ${opacity})`;
+    ctx.fillText(`${id.name} • ${id.code}`, 0, -20);
+
+    ctx.font = 'bold 11px Cairo, Tajawal, sans-serif';
+    ctx.strokeStyle = `rgba(0, 0, 0, ${Math.min(0.35, opacity * 1.1)})`;
+    ctx.lineWidth = 1.5;
+    ctx.strokeText('MISS/ NERMEEN SAAD • حقوق ملكية محمية', 0, 4);
+    ctx.fillStyle = `rgba(245, 158, 11, ${Math.min(0.42, opacity * 1.45)})`;
+    ctx.fillText('MISS/ NERMEEN SAAD • حقوق ملكية محمية', 0, 4);
+
+    ctx.font = 'bold 10px monospace';
+    ctx.fillStyle = `rgba(100, 116, 139, ${Math.min(0.45, opacity * 1.4)})`;
+    ctx.fillText(`${dateMinute} • ID:${sessionStamp}`, 0, 26);
+
+    ctx.restore();
+    try {
+      lastWatermarkDataUrl = canvas.toDataURL('image/png');
+      lastWatermarkKey = key;
+    } catch (e) {
+      lastWatermarkDataUrl = '';
+    }
+    return lastWatermarkDataUrl;
+  }
+
+  function ensureShieldDomElements() {
+    if (!document.body) return;
+    isInternalDomUpdate = true;
+    try {
+      // 1. Global tiled diagonal watermark overlay
+      let globalLayer = document.getElementById('ip-global-watermark-layer');
+      if (!globalLayer) {
+        globalLayer = document.createElement('div');
+        globalLayer.id = 'ip-global-watermark-layer';
+        globalLayer.setAttribute('aria-hidden', 'true');
+        globalLayer.style.cssText = [
+          'position:fixed',
+          'inset:0',
+          'pointer-events:none',
+          'z-index:9990',
+          'background-repeat:repeat',
+          'user-select:none',
+          '-webkit-user-select:none'
+        ].join(';');
+        document.body.appendChild(globalLayer);
+      } else {
+        globalLayer.style.position = 'fixed';
+        globalLayer.style.inset = '0';
+        globalLayer.style.pointerEvents = 'none';
+        globalLayer.style.zIndex = '9990';
+        globalLayer.style.backgroundRepeat = 'repeat';
+      }
+
+      // 2. Global roaming forensic badge
+      let roamBadge = document.getElementById('ip-roaming-watermark');
+      if (!roamBadge) {
+        roamBadge = document.createElement('div');
+        roamBadge.id = 'ip-roaming-watermark';
+        roamBadge.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(roamBadge);
+      }
+
+      // 3. Instant Blackout Privacy Curtain
+      let blackoutEl = document.getElementById('ip-blackout-shield');
+      if (!blackoutEl) {
+        blackoutEl = document.createElement('div');
+        blackoutEl.id = 'ip-blackout-shield';
+        blackoutEl.setAttribute('role', 'alertdialog');
+        blackoutEl.setAttribute('aria-modal', 'true');
+        document.body.appendChild(blackoutEl);
+      }
+      blackoutEl.style.zIndex = '2147483645';
+    } finally {
+      isInternalDomUpdate = false;
+    }
+  }
+
+  function updateGlobalWatermarkVisuals() {
+    ensureShieldDomElements();
+    const cfg = getConfig();
+    const exempt = isAdminExempt();
+    const showWm = !exempt && cfg.dynamicWatermark !== false;
+
+    const globalLayer = document.getElementById('ip-global-watermark-layer');
+    const roamBadge = document.getElementById('ip-roaming-watermark');
+
+    isInternalDomUpdate = true;
+    try {
+      if (globalLayer) {
+        if (showWm) {
+          const dataUrl = generateWatermarkDataUrl(false);
+          globalLayer.style.display = 'block';
+          globalLayer.style.visibility = 'visible';
+          globalLayer.style.opacity = '1';
+          if (dataUrl) {
+            globalLayer.style.backgroundImage = `url("${dataUrl}")`;
+          }
+        } else {
+          globalLayer.style.display = 'none';
+        }
+      }
+
+      if (roamBadge) {
+        if (showWm) {
+          const id = getIdentity();
+          roamBadge.style.display = 'inline-flex';
+          roamBadge.style.visibility = 'visible';
+          roamBadge.className = 'fixed pointer-events-none select-none z-[9991] items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/65 text-amber-300 border border-amber-400/35 font-mono text-[10px] font-bold shadow-lg backdrop-blur-sm transition-all duration-700';
+          roamBadge.innerHTML = `<i class="fa-solid fa-shield-halved text-rose-400"></i><span>${escapeHtml(id.name)} | ${escapeHtml(id.code)} | <span class="ip-live-clock">${formatTimestampClock()}</span></span>`;
+        } else {
+          roamBadge.style.display = 'none';
+        }
+      }
+    } finally {
+      isInternalDomUpdate = false;
+    }
+  }
+
+  function moveGlobalRoamBadge() {
+    const roamBadge = document.getElementById('ip-roaming-watermark');
+    if (!roamBadge || isAdminExempt() || getConfig().dynamicWatermark === false) return;
+    const topPct = 14 + Math.floor(Math.random() * 64);
+    const leftPct = 6 + Math.floor(Math.random() * 54);
+    isInternalDomUpdate = true;
+    try {
+      roamBadge.style.top = `${topPct}%`;
+      roamBadge.style.left = `${leftPct}%`;
+    } finally {
+      isInternalDomUpdate = false;
+    }
+  }
+
+  function attachStageWatermark(wrapperId, contentTitle) {
+    const stageEl = document.getElementById(wrapperId);
+    if (!stageEl) return;
+
+    detachStageWatermark(wrapperId);
+    stageEl.classList.add('ip-protected-stage');
+    stageEl.dataset.ipStageAttached = '1';
+
+    const cfg = getConfig();
+    const exempt = isAdminExempt();
+    const id = getIdentity();
+    const dataUrl = generateWatermarkDataUrl(true);
+
+    isInternalDomUpdate = true;
+    try {
+      // Stage blackout cover (active inside fullscreen mode too)
+      const stageBlackout = document.createElement('div');
+      stageBlackout.className = 'ip-stage-blackout-cover';
+      stageBlackout.innerHTML = `
+        <div class="text-center p-6 max-w-md space-y-3">
+          <div class="w-16 h-16 rounded-2xl bg-rose-600/20 border border-rose-500 text-rose-400 flex items-center justify-center text-2xl mx-auto">
+            <i class="fa-solid fa-shield-halved"></i>
+          </div>
+          <h4 class="text-lg font-black text-white">تم إخفاء المحتوى لحماية الملكية الفكرية</h4>
+          <p class="text-xs text-slate-300 font-semibold">يتم حجب العرض تلقائياً عند مغادرة النافذة أو عند أي محاولة تصوير أو تسجيل للشاشة.</p>
+        </div>
+      `;
+      stageEl.appendChild(stageBlackout);
+
+      if (!exempt && cfg.dynamicWatermark !== false) {
+        const tileLayer = document.createElement('div');
+        tileLayer.className = 'ip-stage-tile-wm';
+        tileLayer.setAttribute('aria-hidden', 'true');
+        tileLayer.style.cssText = [
+          'position:absolute',
+          'inset:0',
+          'pointer-events:none',
+          'z-index:25',
+          'background-repeat:repeat',
+          'user-select:none',
+          '-webkit-user-select:none',
+          dataUrl ? `background-image:url("${dataUrl}")` : ''
+        ].filter(Boolean).join(';');
+        stageEl.appendChild(tileLayer);
+
+        const roamPill = document.createElement('div');
+        roamPill.className = 'ip-stage-roam-wm';
+        roamPill.setAttribute('aria-hidden', 'true');
+        roamPill.style.cssText = [
+          'position:absolute',
+          'top:16%',
+          'left:12%',
+          'pointer-events:none',
+          'z-index:28',
+          'user-select:none',
+          '-webkit-user-select:none',
+          'transition:top 0.8s ease,left 0.8s ease'
+        ].join(';');
+        roamPill.innerHTML = `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/75 border border-amber-400/40 text-amber-300 font-mono text-[10px] font-extrabold shadow-md">
+            <i class="fa-solid fa-lock text-rose-400"></i>
+            <span>${escapeHtml(id.name)} | ${escapeHtml(id.code)} | <span class="ip-stage-clock">${formatTimestampClock()}</span> | ${sessionStamp}</span>
+          </span>
+        `;
+        stageEl.appendChild(roamPill);
+
+        const stageRoamTimer = setInterval(() => {
+          if (!roamPill.isConnected || isAdminExempt()) return;
+          isInternalDomUpdate = true;
+          try {
+            roamPill.style.top = `${12 + Math.floor(Math.random() * 66)}%`;
+            roamPill.style.left = `${8 + Math.floor(Math.random() * 52)}%`;
+          } finally {
+            isInternalDomUpdate = false;
+          }
+        }, 4500);
+
+        const stageClockTimer = setInterval(() => {
+          const clk = roamPill.querySelector('.ip-stage-clock');
+          if (clk) clk.textContent = formatTimestampClock();
+        }, 1000);
+
+        activeStages.set(wrapperId, {
+          title: contentTitle || getCurrentActiveContentTitle(),
+          roamTimer: stageRoamTimer,
+          clockTimer: stageClockTimer
+        });
+      } else {
+        activeStages.set(wrapperId, {
+          title: contentTitle || getCurrentActiveContentTitle(),
+          roamTimer: null,
+          clockTimer: null
+        });
+      }
+    } finally {
+      isInternalDomUpdate = false;
+    }
+  }
+
+  function detachStageWatermark(wrapperId) {
+    const info = activeStages.get(wrapperId);
+    if (info) {
+      if (info.roamTimer) clearInterval(info.roamTimer);
+      if (info.clockTimer) clearInterval(info.clockTimer);
+      activeStages.delete(wrapperId);
+    }
+    const stageEl = document.getElementById(wrapperId);
+    if (stageEl) {
+      isInternalDomUpdate = true;
+      try {
+        delete stageEl.dataset.ipStageAttached;
+        stageEl.querySelectorAll('.ip-stage-tile-wm, .ip-stage-roam-wm, .ip-stage-blackout-cover').forEach((n) => n.remove());
+      } finally {
+        isInternalDomUpdate = false;
+      }
+    }
+  }
+
+  function toggleProtectedFullscreen(wrapperId) {
+    const el = document.getElementById(wrapperId);
+    if (!el) return;
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fsEl === el) {
+      if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      return;
+    }
+    if (el.requestFullscreen) {
+      el.requestFullscreen().catch(() => {});
+    } else if (el.webkitRequestFullscreen) {
+      el.webkitRequestFullscreen();
+    } else {
+      notifyToast('المتصفح الحالي لا يدعم وضع ملء الشاشة المحمي.', 'amber');
+    }
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* Instant Blackout Curtain & Media Kill Switch                             */
+  /* ------------------------------------------------------------------------ */
+
+  function killActiveMedia(destroyIframeSources) {
+    document.querySelectorAll('video, audio').forEach((media) => {
+      try {
+        if (!media.paused) media.pause();
+        if (!media.muted) {
+          media.dataset.ipMutedByShield = '1';
+          media.muted = true;
+        }
+      } catch (e) {}
+    });
+
+    document.querySelectorAll('#modal-video-player iframe, #modal-pdf-viewer iframe, .ip-protected-stage iframe').forEach((frame) => {
+      try {
+        const src = frame.getAttribute('src') || '';
+        if (src.includes('youtube')) {
+          frame.contentWindow && frame.contentWindow.postMessage(
+            JSON.stringify({ event: 'command', func: 'pauseVideo', args: '' }),
+            '*'
+          );
+        }
+        if (destroyIframeSources) {
+          if (src && src !== 'about:blank') {
+            frame.dataset.protectedSrc = src;
+            frame.setAttribute('src', 'about:blank');
+          }
+        } else {
+          frame.style.visibility = 'hidden';
+        }
+      } catch (e) {}
+    });
+  }
+
+  function restoreProtectedMedia() {
+    document.querySelectorAll('video, audio').forEach((media) => {
+      try {
+        if (media.dataset.ipMutedByShield === '1') {
+          media.muted = false;
+          delete media.dataset.ipMutedByShield;
+        }
+      } catch (e) {}
+    });
+
+    if (isCurrentAccountLocked()) return;
+
+    document.querySelectorAll('#modal-video-player iframe, #modal-pdf-viewer iframe, .ip-protected-stage iframe').forEach((frame) => {
+      try {
+        frame.style.visibility = '';
+        if (frame.dataset.protectedSrc) {
+          frame.setAttribute('src', frame.dataset.protectedSrc);
+          delete frame.dataset.protectedSrc;
+        }
+      } catch (e) {}
+    });
+  }
+
+  function renderBlackoutContent() {
+    ensureShieldDomElements();
+    const blackoutEl = document.getElementById('ip-blackout-shield');
+    if (!blackoutEl) return;
+
+    const locked = isCurrentAccountLocked();
+    const lockRecord = getLockRecordForCurrentUser();
+    const id = getIdentity();
+    const cfg = getConfig();
+    const maxStrikes = Math.max(1, Number(cfg.maxStrikesBeforeLock || 5));
+    const strikes = getStrikeCount();
+    const opts = currentBlackoutOpts || {};
+
+    const title = locked
+      ? 'تم إيقاف الحساب / الجهاز مؤقتاً بسبب مخالفات حماية المحتوى'
+      : (opts.title || 'تم تعتيم الشاشة لحماية الملكية الفكرية');
+
+    const detail = locked
+      ? `تم الوصول إلى الحد الأقصى للمخالفات (${maxStrikes}/${maxStrikes}) أو رصد محاولات تصوير/تسجيل متكررة. تواصل مع إدارة منصة MISS/ NERMEEN SAAD لإعادة التفعيل.`
+      : (opts.detail || 'لقطات الشاشة وتسجيل الفيديو وأدوات المطورين محظورة نهائياً داخل المنصة.');
+
+    const reasonText = (locked && lockRecord && lockRecord.reason) ? lockRecord.reason : (opts.code || 'IP_PROTECTION');
+
+    isInternalDomUpdate = true;
+    try {
+      blackoutEl.className = 'fixed inset-0 flex items-center justify-center p-4 bg-slate-950 backdrop-blur-2xl text-white select-none';
+      blackoutEl.innerHTML = `
+        <div class="max-w-lg w-full rounded-3xl bg-slate-900 border-2 ${locked ? 'border-rose-500' : 'border-amber-400/60'} shadow-2xl p-6 sm:p-8 text-center space-y-5">
+          <div class="w-20 h-20 rounded-2xl mx-auto flex items-center justify-center text-3xl ${locked ? 'bg-rose-600/20 text-rose-400 border border-rose-500/50' : 'bg-amber-500/15 text-amber-300 border border-amber-400/40'}">
+            <i class="fa-solid ${locked ? 'fa-user-lock' : 'fa-shield-halved'}"></i>
+          </div>
+
+          <div class="space-y-2">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black ${locked ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-200'}">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+              <span>تنبيه حماية الملكية الفكرية — MISS/ NERMEEN SAAD</span>
+            </span>
+            <h2 class="text-xl sm:text-2xl font-black text-white leading-snug">${escapeHtml(title)}</h2>
+            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${escapeHtml(detail)}</p>
+          </div>
+
+          <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 text-xs space-y-2">
+            <div class="flex items-center justify-between text-slate-300">
+              <span>المستخدم المسجل:</span>
+              <span class="font-extrabold text-amber-300">${escapeHtml(id.name)} (${escapeHtml(id.code)})</span>
+            </div>
+            <div class="flex items-center justify-between text-slate-300">
+              <span>عداد المخالفات المسجلة:</span>
+              <span class="font-mono font-black ${strikes >= maxStrikes ? 'text-rose-400' : 'text-amber-300'}">${strikes} / ${maxStrikes}</span>
+            </div>
+            <div class="flex items-center justify-between text-slate-400 text-[11px]">
+              <span>رمز الحدث الأمني:</span>
+              <span class="font-mono">${escapeHtml(reasonText)} • ${sessionStamp}</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+            ${!locked ? `
+              <button type="button" id="ip-blackout-dismiss-btn" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shadow-lg transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-check-circle"></i>
+                <span>لقد فهمت — العودة للمنصة</span>
+              </button>
+            ` : `
+              <button type="button" id="ip-blackout-admin-btn" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow-lg transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-user-shield"></i>
+                <span>دخول الأدمن لفك القفل</span>
+              </button>
+            `}
+          </div>
+          <p class="text-[11px] text-slate-400 font-semibold">جميع محاولات النسخ أو التصوير أو تسجيل الشاشة يتم تسجيلها تلقائياً بكود الطالب.</p>
+        </div>
+      `;
+
+      const dismissBtn = document.getElementById('ip-blackout-dismiss-btn');
+      if (dismissBtn) {
+        dismissBtn.onclick = () => dismissBlackout();
+      }
+      const adminBtn = document.getElementById('ip-blackout-admin-btn');
+      if (adminBtn) {
+        adminBtn.onclick = () => {
+          if (typeof window.requestTeacherAccess === 'function') {
+            window.requestTeacherAccess();
+          }
+        };
+      }
+    } finally {
+      isInternalDomUpdate = false;
+    }
+  }
+
+  function activateBlackout(opts) {
+    if (isAdminExempt()) return;
+    ensureShieldDomElements();
+
+    const options = opts || {};
+    currentBlackoutOpts = options;
+    blackoutActive = true;
+
+    const lockedAlready = isCurrentAccountLocked();
+    killActiveMedia(Boolean(options.hardStrike || lockedAlready));
+
+    if (options.hardStrike && (document.fullscreenElement || document.webkitFullscreenElement)) {
+      if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    }
+
+    isInternalDomUpdate = true;
+    try {
+      document.body.classList.add('ip-screen-blackout');
+    } finally {
+      isInternalDomUpdate = false;
+    }
+
+    if (options.record !== false && options.code) {
+      recordViolation(
+        options.code,
+        options.title || options.code,
+        options.contentTitle || getCurrentActiveContentTitle(),
+        Boolean(options.hardStrike)
+      );
+    }
+
+    renderBlackoutContent();
+  }
+
+  function dismissBlackout() {
+    if (isAdminExempt()) {
+      blackoutActive = false;
+      currentBlackoutOpts = null;
+      isInternalDomUpdate = true;
+      try {
+        document.body.classList.remove('ip-screen-blackout');
+      } finally {
+        isInternalDomUpdate = false;
+      }
+      restoreProtectedMedia();
+      return;
+    }
+
+    if (isCurrentAccountLocked()) {
+      renderBlackoutContent();
+      notifyToast('هذا الحساب مقفول حالياً. يرجى التواصل مع الأدمن.', 'rose');
+      return;
+    }
+
+    if (document.hidden) {
+      notifyToast('أعد التركيز على نافذة المنصة أولاً.', 'amber');
+      return;
+    }
+
+    if (getConfig().blockDevTools !== false && isDockedDevToolsDetected()) {
+      notifyToast('يرجى إغلاق أدوات المطورين (DevTools) أولاً للعودة إلى المنصة.', 'rose');
+      return;
+    }
+
+    blackoutActive = false;
+    currentBlackoutOpts = null;
+    isInternalDomUpdate = true;
+    try {
+      document.body.classList.remove('ip-screen-blackout');
+    } finally {
+      isInternalDomUpdate = false;
+    }
+    restoreProtectedMedia();
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* Violation Logging, Strike Tracking & Auto-Lockout                        */
+  /* ------------------------------------------------------------------------ */
+
+  function updateAdminViolationsBadge() {
+    const badge = document.getElementById('admin-violations-badge');
+    if (!badge || !stateRef) return;
+    ensureSecurityState(stateRef);
+    badge.textContent = String(stateRef.securityViolations.length || 0);
+  }
+
+  function recordViolation(typeCode, typeLabel, contentTitle, isHardStrike) {
+    if (!stateRef || isAdminExempt()) return;
+    ensureSecurityState(stateRef);
+
+    const now = Date.now();
+    const rateKey = `${typeCode}:${getIdentity().code}`;
+    if (lastViolationStamp[rateKey] && (now - lastViolationStamp[rateKey]) < 2500) {
+      return;
+    }
+    lastViolationStamp[rateKey] = now;
+
+    const id = getIdentity();
+    const violationObj = {
+      id: `vio-${now}-${Math.random().toString(36).slice(2, 6)}`,
+      studentCode: id.code,
+      studentName: id.name,
+      role: id.role,
+      type: typeCode,
+      typeLabel: typeLabel || typeCode,
+      contentTitle: contentTitle || getCurrentActiveContentTitle(),
+      timestamp: now,
+      device: getDeviceSummary(),
+      hardStrike: Boolean(isHardStrike)
+    };
+
+    stateRef.securityViolations.unshift(violationObj);
+    if (stateRef.securityViolations.length > 150) {
+      stateRef.securityViolations = stateRef.securityViolations.slice(0, 150);
+    }
+
+    let lockEntry = null;
+    if (isHardStrike) {
+      const nextStrikes = getStrikeCount(id.code) + 1;
+      setStrikeCount(id.code, nextStrikes);
+
+      const maxStrikes = Math.max(1, Number(getConfig().maxStrikesBeforeLock || 5));
+      if (nextStrikes >= maxStrikes) {
+        lockEntry = {
+          studentCode: id.code,
+          studentName: id.name,
+          lockedAt: now,
+          strikes: nextStrikes,
+          reason: `${typeCode} (${nextStrikes}/${maxStrikes})`
+        };
+        if (id.hasCode) {
+          stateRef.lockedAccounts[id.code] = lockEntry;
+        } else {
+          setLocalDeviceLock({ code: 'GUEST', lockedAt: now, reason: lockEntry.reason });
+        }
+        killActiveMedia(true);
+      }
+    }
+
+    updateAdminViolationsBadge();
+
+    if (window.CloudSync && typeof window.CloudSync.syncSecurityEventToCloud === 'function') {
+      window.CloudSync.syncSecurityEventToCloud(stateRef, violationObj, lockEntry);
+    } else if (window.CloudSync && typeof window.CloudSync.saveStateLocally === 'function') {
+      window.CloudSync.saveStateLocally(stateRef);
+    }
+  }
+
+  function unlockAccount(code) {
+    if (!stateRef) return;
+    ensureSecurityState(stateRef);
+    const cleanCode = String(code || '').trim().toUpperCase();
+    if (cleanCode && stateRef.lockedAccounts[cleanCode]) {
+      delete stateRef.lockedAccounts[cleanCode];
+    }
+    setStrikeCount(cleanCode || 'GUEST', 0);
+    const devLock = getLocalDeviceLock();
+    if (!cleanCode || cleanCode === 'GUEST' || (devLock && devLock.code === cleanCode)) {
+      setLocalDeviceLock(null);
+    }
+    if (blackoutActive && !isCurrentAccountLocked()) {
+      dismissBlackout();
+    }
+    updateAdminViolationsBadge();
+  }
+
+  function clearViolations() {
+    if (!stateRef) return;
+    ensureSecurityState(stateRef);
+    stateRef.securityViolations = [];
+    updateAdminViolationsBadge();
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* Zero-False-Positive DevTools & Tamper Detection                          */
+  /* ------------------------------------------------------------------------ */
+
+  function isDockedDevToolsDetected() {
+    if (isTouchDevice || window.innerWidth < 768 || (window.outerWidth || 0) < 900) {
+      return false;
+    }
+    const dpr = window.devicePixelRatio || 1;
+    const outerW = window.outerWidth || 0;
+    const outerH = window.outerHeight || 0;
+    const innerW = window.innerWidth || 0;
+    const innerH = window.innerHeight || 0;
+
+    const sameOuter = Math.abs(outerW - desktopBaseline.outerW) <= 6 &&
+      Math.abs(outerH - desktopBaseline.outerH) <= 6 &&
+      dpr === desktopBaseline.dpr;
+
+    const suddenShrink = sameOuter && (
+      (desktopBaseline.innerW - innerW >= 220) ||
+      (desktopBaseline.innerH - innerH >= 220)
+    );
+
+    const wideGap = (outerW > 0 && outerH > 0 && dpr === desktopBaseline.dpr) && (
+      (outerW - innerW > 380) ||
+      (outerH - innerH > 380)
+    );
+
+    return Boolean(suddenShrink || wideGap);
+  }
+
+  function checkDevToolsLoop() {
+    if (isAdminExempt() || getConfig().blockDevTools === false) {
+      devToolsConsecutiveHits = 0;
+      return;
+    }
+    if (isDockedDevToolsDetected()) {
+      devToolsConsecutiveHits += 1;
+      if (devToolsConsecutiveHits >= 2 && (!blackoutActive || (currentBlackoutOpts && currentBlackoutOpts.code !== 'DEVTOOLS_OPEN'))) {
+        activateBlackout({
+          code: 'DEVTOOLS_OPEN',
+          title: 'تم رصد فتح أدوات المطورين (DevTools)',
+          detail: 'أغلق أدوات المطورين / فحص العناصر فوراً؛ استخدامها محظور لحماية ملفات وفيديوهات المنصة.',
+          hardStrike: true,
+          contentTitle: getCurrentActiveContentTitle()
+        });
+      }
+    } else {
+      devToolsConsecutiveHits = 0;
+    }
+  }
+
+  function verifyDomIntegrity() {
+    if (isAdminExempt() || isInternalDomUpdate || !document.body) return;
+    const cfg = getConfig();
+    let tampered = false;
+
+    const blackoutEl = document.getElementById('ip-blackout-shield');
+    if (!blackoutEl) {
+      tampered = true;
+    } else {
+      const bcs = window.getComputedStyle(blackoutEl);
+      if (blackoutActive && (bcs.display === 'none' || bcs.visibility === 'hidden' || Number(bcs.opacity) < 0.9)) {
+        tampered = true;
+      }
+    }
+
+    if (cfg.dynamicWatermark !== false) {
+      const globalLayer = document.getElementById('ip-global-watermark-layer');
+      const roamBadge = document.getElementById('ip-roaming-watermark');
+      if (!globalLayer || !roamBadge) {
+        tampered = true;
+      } else {
+        const gcs = window.getComputedStyle(globalLayer);
+        const rcs = window.getComputedStyle(roamBadge);
+        if (gcs.display === 'none' || gcs.visibility === 'hidden' || Number(gcs.opacity) < 0.05 || !globalLayer.style.backgroundImage) {
+          tampered = true;
+        }
+        if (rcs.display === 'none' || rcs.visibility === 'hidden' || Number(rcs.opacity) < 0.05) {
+          tampered = true;
+        }
+      }
+    }
+
+    // Check active modal stages
+    activeStages.forEach((info, wrapperId) => {
+      const stageEl = document.getElementById(wrapperId);
+      if (!stageEl || !stageEl.isConnected || stageEl.dataset.ipStageAttached !== '1') return;
+      const parentModal = stageEl.closest('[id^="modal-"]');
+      if (parentModal && parentModal.classList.contains('hidden')) return;
+      if (cfg.dynamicWatermark !== false) {
+        const tile = stageEl.querySelector('.ip-stage-tile-wm');
+        const roam = stageEl.querySelector('.ip-stage-roam-wm');
+        if (!tile || !roam) {
+          tampered = true;
+        } else {
+          const tcs = window.getComputedStyle(tile);
+          const mcs = window.getComputedStyle(roam);
+          if (tcs.display === 'none' || tcs.visibility === 'hidden' || Number(tcs.opacity) < 0.05) {
+            tampered = true;
+          }
+          if (mcs.display === 'none' || mcs.visibility === 'hidden' || Number(mcs.opacity) < 0.05) {
+            tampered = true;
+          }
+        }
+      }
+      stageEl.querySelectorAll('.ip-iframe-shield').forEach((shield) => {
+        const scs = window.getComputedStyle(shield);
+        if (scs.display === 'none' || scs.visibility === 'hidden' || scs.pointerEvents === 'none') {
+          tampered = true;
+        }
+      });
+    });
+
+    if (tampered) {
+      updateGlobalWatermarkVisuals();
+      activeStages.forEach((info, wrapperId) => {
+        const stageEl = document.getElementById(wrapperId);
+        if (stageEl && stageEl.isConnected) {
+          attachStageWatermark(wrapperId, info.title);
+        }
+      });
+      activateBlackout({
+        code: 'DOM_TAMPER',
+        title: 'تم رصد محاولة التلاعب بدرع الحماية أو إزالة العلامة المائية',
+        detail: 'محاولة إخفاء العلامة المائية أو تعديل عناصر الحماية تُعد مخالفة جسيمة وتُعرض الحساب للإيقاف الفوري.',
+        hardStrike: true,
+        contentTitle: getCurrentActiveContentTitle()
+      });
+    }
+  }
+
+  function hardenMediaAttributes() {
+    const exempt = isAdminExempt();
+    document.querySelectorAll('img, video').forEach((el) => {
+      if (!exempt) {
+        el.setAttribute('draggable', 'false');
+      } else {
+        el.removeAttribute('draggable');
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* Event Handlers & Browser API Hardening                                   */
+  /* ------------------------------------------------------------------------ */
+
+  function handleKeyEvent(e) {
+    if (isAdminExempt()) return;
+    const cfg = getConfig();
+    const key = String(e.key || '').toLowerCase();
+    const code = String(e.code || '');
+    const keyCode = e.keyCode || 0;
+
+    // 1. Screenshot key combinations (PrintScreen, Win+Shift+S, macOS Cmd+Shift+3/4/5/6, Ctrl+Shift+S)
+    const isPrintScreen = key === 'printscreen' || code === 'PrintScreen' || keyCode === 44;
+    const isWinSnip = e.metaKey && e.shiftKey && key === 's';
+    const isMacShot = e.metaKey && e.shiftKey && ['3', '4', '5', '6'].includes(key);
+    const isCtrlShiftShot = e.ctrlKey && e.shiftKey && key === 's';
+
+    if (cfg.blockScreenshots !== false && (isPrintScreen || isWinSnip || isMacShot || isCtrlShiftShot)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText('⛔ محتوى محمي بحقوق الملكية الفكرية — منصة MISS/ NERMEEN SAAD — ممنوع التصوير أو النسخ').catch(() => {});
+      }
+      activateBlackout({
+        code: 'SCREENSHOT_KEY',
+        title: 'تم حظر محاولة التقاط لقطة شاشة (Screenshot)',
+        detail: 'التقاط الصور من المنصة أو الشروحات والملفات محظور نهائياً وتم تسجيل المحاولة بكود الحساب.',
+        hardStrike: true,
+        contentTitle: getCurrentActiveContentTitle()
+      });
+      return;
+    }
+
+    if (e.type !== 'keydown') return;
+
+    // 2. DevTools & View-Source shortcuts
+    const isF12 = key === 'f12' || keyCode === 123;
+    const isCtrlShiftDev = e.ctrlKey && e.shiftKey && ['i', 'j', 'c', 'k'].includes(key);
+    const isMacDev = e.metaKey && e.altKey && ['i', 'j', 'c', 'u'].includes(key);
+    const isViewSource = (e.ctrlKey || e.metaKey) && !e.shiftKey && key === 'u';
+
+    if (cfg.blockDevTools !== false && (isF12 || isCtrlShiftDev || isMacDev || isViewSource)) {
+      e.preventDefault();
+      e.stopPropagation();
+      activateBlackout({
+        code: 'DEVTOOLS_ATTEMPT',
+        title: 'أدوات المطورين وفحص المصدر محظورة',
+        detail: 'ممنوع فتح أدوات المطورين أو عرض الكود المصدري للمنصة لحماية الملفات والفيديوهات.',
+        hardStrike: true,
+        contentTitle: getCurrentActiveContentTitle()
+      });
+      return;
+    }
+
+    // 3. Print / Save as PDF shortcuts
+    if ((e.ctrlKey || e.metaKey) && key === 'p') {
+      e.preventDefault();
+      e.stopPropagation();
+      activateBlackout({
+        code: 'PRINT_ATTEMPT',
+        title: 'الطباعة والحفظ كـ PDF محظوران نهائياً',
+        detail: 'ممنوع طباعة أي صفحة أو ملخص أو امتحان من المنصة لحماية حقوق الملكية الفكرية.',
+        hardStrike: true,
+        contentTitle: getCurrentActiveContentTitle()
+      });
+      return;
+    }
+
+    if (cfg.strictIpLock === false) return;
+
+    // 4. Save page shortcut (Ctrl+S / Cmd+S)
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && key === 's') {
+      e.preventDefault();
+      e.stopPropagation();
+      notifyToast('ممنوع حفظ صفحات أو ملفات المنصة على الجهاز!', 'rose');
+      recordViolation('SAVE_ATTEMPT', 'محاولة حفظ صفحة المنصة (Ctrl+S)', getCurrentActiveContentTitle(), false);
+      return;
+    }
+
+    // 5. Copy / Cut / Select All outside editable fields
+    if ((e.ctrlKey || e.metaKey) && ['c', 'x', 'a'].includes(key)) {
+      if (!isEditableTarget(e.target) && !isEditableTarget(document.activeElement)) {
+        e.preventDefault();
+        e.stopPropagation();
+        notifyToast('ممنوع تحديد أو نسخ المحتوى المحمي بحقوق الملكية الفكرية!', 'rose');
+      }
+    }
+  }
+
+  function installBrowserGuards() {
+    // Capture-phase keyboard guards
+    document.addEventListener('keydown', handleKeyEvent, true);
+    document.addEventListener('keyup', handleKeyEvent, true);
+
+    // Context menu, copy, cut, dragstart, selectstart
+    document.addEventListener('contextmenu', (e) => {
+      if (isAdminExempt() || getConfig().strictIpLock === false) return;
+      if (isEditableTarget(e.target)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+
+    document.addEventListener('selectstart', (e) => {
+      if (isAdminExempt() || getConfig().strictIpLock === false) return;
+      if (isEditableTarget(e.target)) return;
+      e.preventDefault();
+    }, true);
+
+    document.addEventListener('dragstart', (e) => {
+      if (isAdminExempt() || getConfig().strictIpLock === false) return;
+      e.preventDefault();
+    }, true);
+
+    const handleClipboardBlock = (e) => {
+      if (isAdminExempt() || getConfig().strictIpLock === false) return;
+      if (isEditableTarget(e.target) || isEditableTarget(document.activeElement)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.clipboardData) {
+        try {
+          e.clipboardData.setData('text/plain', '⛔ ممنوع النسخ — محتوى محمي بحقوق الملكية الفكرية — منصة MISS/ NERMEEN SAAD');
+        } catch (err) {}
+      }
+      notifyToast('ممنوع نسخ المحتوى العلمي بدون تصريح من الأدمن!', 'rose');
+      recordViolation('COPY_ATTEMPT', 'محاولة نسخ أو قص نص محمي', getCurrentActiveContentTitle(), false);
+    };
+    document.addEventListener('copy', handleClipboardBlock, true);
+    document.addEventListener('cut', handleClipboardBlock, true);
+
+    // Print lockdown (window.print + beforeprint)
+    nativePrintFn = typeof window.print === 'function' ? window.print.bind(window) : null;
+    try {
+      window.print = function () {
+        if (isAdminExempt()) {
+          if (nativePrintFn) return nativePrintFn();
+          return;
+        }
+        activateBlackout({
+          code: 'PRINT_ATTEMPT',
+          title: 'الطباعة والحفظ كـ PDF محظوران نهائياً',
+          detail: 'تم حظر طلب الطباعة لحماية الملكية الفكرية لملفات ومذكرات المنصة.',
+          hardStrike: true,
+          contentTitle: getCurrentActiveContentTitle()
+        });
+      };
+    } catch (e) {}
+
+    window.addEventListener('beforeprint', () => {
+      if (isAdminExempt()) return;
+      activateBlackout({
+        code: 'PRINT_ATTEMPT',
+        title: 'الطباعة والحفظ كـ PDF محظوران نهائياً',
+        detail: 'ممنوع طباعة صفحات المنصة لحماية الملكية الفكرية.',
+        hardStrike: true,
+        contentTitle: getCurrentActiveContentTitle()
+      });
+    });
+
+    // Screen Capture API (navigator.mediaDevices.getDisplayMedia)
+    if (navigator.mediaDevices) {
+      const origGetDisplayMedia = typeof navigator.mediaDevices.getDisplayMedia === 'function'
+        ? navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices)
+        : null;
+      const guardedGetDisplayMedia = function () {
+        if (!isAdminExempt() && getConfig().blockScreenCaptureApi !== false) {
+          activateBlackout({
+            code: 'SCREEN_CAPTURE_API',
+            title: 'تم حظر محاولة تسجيل الشاشة',
+            detail: 'رصد النظام محاولة استخدام واجهة التقاط أو مشاركة الشاشة (Screen Recording API).',
+            hardStrike: true,
+            contentTitle: getCurrentActiveContentTitle()
+          });
+          return Promise.reject(new DOMException('Screen recording is permanently disabled on this platform.', 'NotAllowedError'));
+        }
+        return origGetDisplayMedia
+          ? origGetDisplayMedia.apply(navigator.mediaDevices, arguments)
+          : Promise.reject(new DOMException('Not supported', 'NotSupportedError'));
+      };
+      try {
+        navigator.mediaDevices.getDisplayMedia = guardedGetDisplayMedia;
+      } catch (err) {
+        try {
+          Object.defineProperty(navigator.mediaDevices, 'getDisplayMedia', {
+            configurable: true,
+            value: guardedGetDisplayMedia
+          });
+        } catch (err2) {}
+      }
+    }
+
+    // Picture-in-Picture lockdown
+    document.addEventListener('enterpictureinpicture', (e) => {
+      if (isAdminExempt()) return;
+      if (document.exitPictureInPicture) {
+        document.exitPictureInPicture().catch(() => {});
+      }
+      if (e.target && typeof e.target.pause === 'function') {
+        try { e.target.pause(); } catch (err) {}
+      }
+      activateBlackout({
+        code: 'PIP_ATTEMPT',
+        title: 'وضع صورة داخل صورة (PiP) محظور',
+        detail: 'ممنوع فصل نافذة الفيديو عن المشغل المحمي بالعلامة المائية.',
+        hardStrike: true,
+        contentTitle: getCurrentActiveContentTitle()
+      });
+    }, true);
+
+    // Fullscreen enforcement: prevent bare <video>/<iframe> fullscreen dropping watermark
+    const onFullscreenChange = () => {
+      if (isAdminExempt()) return;
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fsEl && !fsEl.classList.contains('ip-protected-stage')) {
+        if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        notifyToast('استخدم زر "ملء الشاشة المحمي" فقط للحفاظ على طبقة الحماية والعلامة المائية!', 'amber');
+      }
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+
+    // Focus loss & tab switch blackout (Iframe-safe!)
+    document.addEventListener('visibilitychange', () => {
+      if (isAdminExempt() || getConfig().blurOnFocusLoss === false) return;
+      if (document.hidden) {
+        activateBlackout({
+          code: 'TAB_HIDDEN',
+          title: 'تم حجب المحتوى عند إخفاء نافذة المنصة',
+          detail: 'للحفاظ على الملكية الفكرية، يتوقف العرض وتُعتّم الشاشة تلقائياً عند التبديل لتطبيق أو تبويب آخر.',
+          hardStrike: false,
+          record: false,
+          contentTitle: getCurrentActiveContentTitle()
+        });
+      }
+    });
+
+    window.addEventListener('pagehide', () => {
+      if (isAdminExempt() || getConfig().blurOnFocusLoss === false) return;
+      activateBlackout({
+        code: 'PAGE_HIDE',
+        title: 'تم حجب المحتوى لحمايته',
+        detail: 'تم إيقاف العرض مؤقتاً عند مغادرة الصفحة.',
+        hardStrike: false,
+        record: false
+      });
+    });
+
+    window.addEventListener('blur', () => {
+      setTimeout(() => {
+        if (isAdminExempt() || getConfig().blurOnFocusLoss === false) return;
+        const ae = document.activeElement;
+        if (
+          ae &&
+          ae.tagName === 'IFRAME' &&
+          ae.closest('#modal-video-player, #modal-pdf-viewer') &&
+          !document.hidden
+        ) {
+          // User clicked inside our own authorized video/PDF viewer iframe
+          return;
+        }
+        if (!document.hasFocus() || document.hidden) {
+          activateBlackout({
+            code: 'WINDOW_BLUR',
+            title: 'تم تعتيم الشاشة لحماية المحتوى عند فقدان التركيز',
+            detail: 'تم حجب المحتوى تلقائياً لانتقال التركيز خارج المنصة (حماية ضد أدوات القص والتصوير الخارجية).',
+            hardStrike: false,
+            record: false,
+            contentTitle: getCurrentActiveContentTitle()
+          });
+        }
+      }, 25);
+    });
+
+    // Update desktop baseline cleanly on genuine user window resizes or DPR zoom changes
+    window.addEventListener('resize', () => {
+      const dpr = window.devicePixelRatio || 1;
+      const outerW = window.outerWidth || 0;
+      const outerH = window.outerHeight || 0;
+      if (
+        dpr !== desktopBaseline.dpr ||
+        Math.abs(outerW - desktopBaseline.outerW) > 6 ||
+        Math.abs(outerH - desktopBaseline.outerH) > 6
+      ) {
+        desktopBaseline = {
+          outerW,
+          outerH,
+          innerW: window.innerWidth || 0,
+          innerH: window.innerHeight || 0,
+          dpr
+        };
+      }
+    });
+
+    // Clickjacking guard
+    try {
+      if (window.top !== window.self) {
+        activateBlackout({
+          code: 'CLICKJACKING_FRAME',
+          title: 'يُمنع تشغيل المنصة داخل إطار خارجي',
+          detail: 'افتح رابط منصة MISS/ NERMEEN SAAD الرسمي مباشرة.',
+          hardStrike: false,
+          record: false
+        });
+      }
+    } catch (err) {
+      activateBlackout({
+        code: 'CLICKJACKING_FRAME',
+        title: 'يُمنع تشغيل المنصة داخل إطار خارجي',
+        detail: 'افتح رابط منصة MISS/ NERMEEN SAAD الرسمي مباشرة.',
+        hardStrike: false,
+        record: false
+      });
+    }
+  }
+
+  function startWatchdogs() {
+    if (roamTimer) clearInterval(roamTimer);
+    roamTimer = setInterval(moveGlobalRoamBadge, 4500);
+
+    if (clockTimer) clearInterval(clockTimer);
+    clockTimer = setInterval(() => {
+      if (isAdminExempt()) return;
+      document.querySelectorAll('#ip-roaming-watermark .ip-live-clock').forEach((el) => {
+        el.textContent = formatTimestampClock();
+      });
+      // Refresh canvas tile when minute changes
+      const dataUrl = generateWatermarkDataUrl(false);
+      const globalLayer = document.getElementById('ip-global-watermark-layer');
+      if (globalLayer && dataUrl && globalLayer.style.backgroundImage !== `url("${dataUrl}")`) {
+        isInternalDomUpdate = true;
+        try {
+          globalLayer.style.backgroundImage = `url("${dataUrl}")`;
+        } finally {
+          isInternalDomUpdate = false;
+        }
+      }
+    }, 1000);
+
+    if (watchdogTimer) clearInterval(watchdogTimer);
+    watchdogTimer = setInterval(() => {
+      checkDevToolsLoop();
+      verifyDomIntegrity();
+    }, 1200);
+
+    if (mutationObserver) mutationObserver.disconnect();
+    let tamperCheckTimer = null;
+    if (document.body && typeof MutationObserver !== 'undefined') {
+      mutationObserver = new MutationObserver(() => {
+        if (isInternalDomUpdate || isAdminExempt() || tamperCheckTimer) return;
+        tamperCheckTimer = setTimeout(() => {
+          tamperCheckTimer = null;
+          if (!isInternalDomUpdate && !isAdminExempt()) {
+            verifyDomIntegrity();
+          }
+        }, 150);
+      });
+      mutationObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['style', 'class', 'hidden']
+      });
+    }
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* Public Lifecycle API                                                     */
+  /* ------------------------------------------------------------------------ */
+
+  function sync(stateObj) {
+    if (stateObj) stateRef = stateObj;
+    if (!stateRef) return;
+    ensureSecurityState(stateRef);
+
+    const exempt = isAdminExempt();
+    const cfg = getConfig();
+
+    document.body.classList.toggle('ip-shield-active', !exempt && cfg.strictIpLock !== false);
+    document.body.classList.toggle('content-protected', !exempt);
+
+    ['view-curriculum', 'view-pdfs', 'view-videos', 'view-exams'].forEach((secId) => {
+      const el = document.getElementById(secId);
+      if (el) el.classList.toggle('protected-content', !exempt);
+    });
+
+    const id = getIdentity();
+    const maxStrikes = Math.max(1, Number(cfg.maxStrikesBeforeLock || 5));
+    if (!exempt && id.hasCode && !stateRef.lockedAccounts[id.code] && getStrikeCount(id.code) >= maxStrikes) {
+      setStrikeCount(id.code, 0);
+    }
+
+    hardenMediaAttributes();
+    updateGlobalWatermarkVisuals();
+    updateAdminViolationsBadge();
+
+    if (exempt) {
+      if (blackoutActive) {
+        blackoutActive = false;
+        currentBlackoutOpts = null;
+        document.body.classList.remove('ip-screen-blackout');
+        restoreProtectedMedia();
+      }
+    } else if (isCurrentAccountLocked()) {
+      activateBlackout({
+        code: 'ACCOUNT_LOCKED',
+        title: 'تم إيقاف الحساب / الجهاز مؤقتاً بسبب مخالفات حماية المحتوى',
+        detail: 'تجاوزت الحد الأقصى لمخالفات الملكية الفكرية. يرجى التواصل مع إدارة منصة MISS/ NERMEEN SAAD.',
+        hardStrike: false,
+        record: false
+      });
+    } else if (blackoutActive && currentBlackoutOpts && currentBlackoutOpts.code === 'ACCOUNT_LOCKED') {
+      dismissBlackout();
+    }
+  }
+
+  function init(stateObj) {
+    stateRef = stateObj;
+    ensureSecurityState(stateRef);
+
+    if (!initialized) {
+      initialized = true;
+      ensureShieldDomElements();
+      installBrowserGuards();
+      startWatchdogs();
+    }
+
+    sync(stateRef);
+    moveGlobalRoamBadge();
+  }
+
+  window.PlatformSecurityShield = {
+    DEFAULT_SECURITY_CONFIG,
+    init,
+    sync,
+    ensureSecurityState,
+    isAdminExempt,
+    isCurrentAccountLocked,
+    attachStageWatermark,
+    detachStageWatermark,
+    toggleProtectedFullscreen,
+    activateBlackout,
+    dismissBlackout,
+    unlockAccount,
+    clearViolations,
+    getStrikeCount
+  };
+})();

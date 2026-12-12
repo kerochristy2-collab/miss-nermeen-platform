@@ -17,6 +17,7 @@
     <!-- Cloud & PWA Engine -->
     <script src="./config.js"></script>
     <script src="./cloud-sync.js"></script>
+    <script src="./security-shield.js"></script>
     <script src="./pwa.js" defer></script>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -182,12 +183,93 @@
             user-select: none;
             -webkit-touch-callout: none;
         }
-        #print-blocked-notice {
+        body.ip-shield-active,
+        body.ip-shield-active *:not(input):not(textarea):not(select):not([contenteditable="true"]) {
+            -webkit-user-select: none !important;
+            user-select: none !important;
+            -webkit-touch-callout: none !important;
+        }
+        body.ip-shield-active input,
+        body.ip-shield-active textarea,
+        body.ip-shield-active select,
+        body.ip-shield-active [contenteditable="true"] {
+            -webkit-user-select: text !important;
+            user-select: text !important;
+        }
+        body.ip-shield-active img,
+        body.ip-shield-active video {
+            -webkit-user-drag: none;
+            user-drag: none;
+        }
+        body.ip-shield-active video::-webkit-media-controls-fullscreen-button,
+        body.ip-shield-active video::-webkit-media-controls-download-button,
+        body.ip-shield-active video::-internal-media-controls-download-button {
+            display: none !important;
+        }
+        #ip-blackout-shield {
+            display: none;
+            background: #020617 !important;
+        }
+        body.ip-screen-blackout #ip-blackout-shield {
+            display: flex !important;
+        }
+        body.ip-screen-blackout > *:not(#ip-blackout-shield):not(#ip-global-watermark-layer):not(#ip-roaming-watermark):not(#modal-teacher-auth):not(#toast-container):not(script):not(style) {
+            filter: blur(26px) brightness(0.08) !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+            visibility: hidden !important;
+        }
+        #modal-teacher-auth:not(.hidden) {
+            z-index: 2147483647 !important;
+        }
+        #toast-container {
+            z-index: 2147483647 !important;
+        }
+        .ip-protected-stage:fullscreen,
+        .ip-protected-stage:-webkit-full-screen {
+            width: 100vw !important;
+            height: 100vh !important;
+            max-width: none !important;
+            max-height: none !important;
+            border-radius: 0 !important;
+            background: #020617 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+        .ip-protected-stage:fullscreen iframe,
+        .ip-protected-stage:-webkit-full-screen iframe,
+        .ip-protected-stage:fullscreen video,
+        .ip-protected-stage:-webkit-full-screen video {
+            width: 100% !important;
+            height: 100% !important;
+            max-height: 100vh !important;
+        }
+        .ip-stage-blackout-cover {
+            display: none;
+            position: absolute;
+            inset: 0;
+            z-index: 2147483600;
+            background: #020617;
+            align-items: center;
+            justify-content: center;
+        }
+        body.ip-screen-blackout .ip-stage-blackout-cover {
+            display: flex !important;
+        }
+        #print-blocked-notice,
+        #print-blocked-notice-global {
             display: none;
         }
         @media print {
             .no-print {
                 display: none !important;
+            }
+            body.ip-shield-active > *:not(#print-blocked-notice-global) {
+                display: none !important;
+            }
+            body.ip-shield-active #print-blocked-notice-global {
+                display: flex !important;
             }
             body.content-protected #view-curriculum,
             body.content-protected #view-pdfs,
@@ -209,6 +291,14 @@
     </style>
 </head>
 <body id="main-platform-body" class="min-h-screen flex flex-col bg-[#f6f8fc] text-slate-800">
+
+    <div id="print-blocked-notice-global" class="min-h-screen w-full items-center justify-center p-10 bg-white text-center">
+        <div class="max-w-xl mx-auto p-8 border-4 border-rose-600 rounded-3xl bg-rose-50 text-rose-950 space-y-3">
+            <div class="text-4xl text-rose-600"><i class="fa-solid fa-shield-halved"></i></div>
+            <h2 class="text-2xl font-black">ممنوع الطباعة أو الحفظ كـ PDF</h2>
+            <p class="text-sm font-bold leading-relaxed">جميع ملفات وفيديوهات ومذكرات واختبارات منصة MISS/ NERMEEN SAAD محمية بحقوق الملكية الفكرية، ولا يُسمح بطباعتها أو تصويرها نهائياً.</p>
+        </div>
+    </div>
 
     <!-- Top Account Bar & Quick Role Switcher -->
     <div class="bg-[#080e1e] text-white text-xs py-2 px-4 border-b border-amber-400/15 no-print">
@@ -440,8 +530,12 @@
                     <i class="fa-solid fa-broom"></i>
                     <span>حذف المحتوى التجريبي</span>
                 </button>
+                <button type="button" onclick="openSecurityCenterModal()" class="bg-rose-700 text-white hover:bg-rose-800 px-3 py-1.5 rounded-lg text-xs font-extrabold shadow-sm transition flex items-center gap-1.5 border border-rose-400/40">
+                    <i class="fa-solid fa-shield-halved text-amber-300"></i>
+                    <span>درع الحماية والأمان (<span id="admin-violations-badge">0</span>)</span>
+                </button>
                 <button type="button" onclick="openTeacherSecurityModal()" class="bg-slate-900 text-[#f3d796] hover:bg-black px-3 py-1.5 rounded-lg text-xs font-extrabold shadow-sm transition border border-amber-400/30">
-                    <i class="fa-solid fa-shield-halved ml-1"></i>باسورد الأدمن
+                    <i class="fa-solid fa-key ml-1"></i>باسورد الأدمن
                 </button>
             </div>
         </div>
@@ -940,6 +1034,7 @@
                                 <th class="py-3 px-3 rounded-tr-xl">كود الطالب</th>
                                 <th class="py-3 px-3">اسم الطالب وولي الأمر</th>
                                 <th class="py-3 px-3">الصف</th>
+                                <th class="py-3 px-3">المواد المصرح بها</th>
                                 <th class="py-3 px-3">حالة الاشتراك</th>
                                 <th class="py-3 px-3 text-center">تحميل PDF</th>
                                 <th class="py-3 px-3 text-center">تحميل الفيديو</th>
@@ -1219,6 +1314,33 @@
                                 <input type="text" id="reg-parent-phone" required placeholder="01xxxxxxxxx" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-mono font-bold">
                             </div>
                         </div>
+
+                        <div>
+                            <label class="block text-xs font-extrabold text-slate-700 mb-1.5">المادة المطلوبة (يمكنك اختيار مادة واحدة أو المادتين معاً):</label>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="reg-subject-choice" value="both" checked class="peer sr-only">
+                                    <div class="p-2.5 rounded-xl border-2 border-slate-200 peer-checked:border-amber-500 peer-checked:bg-amber-50 text-center transition">
+                                        <i class="fa-solid fa-layer-group text-amber-600 text-sm mb-0.5 block"></i>
+                                        <span class="font-extrabold text-[11px] block text-slate-900">الكيمياء والفيزياء معاً</span>
+                                    </div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="reg-subject-choice" value="chemistry" class="peer sr-only">
+                                    <div class="p-2.5 rounded-xl border-2 border-slate-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-50 text-center transition">
+                                        <i class="fa-solid fa-flask-vial text-emerald-600 text-sm mb-0.5 block"></i>
+                                        <span class="font-extrabold text-[11px] block text-slate-900">الكيمياء فقط</span>
+                                    </div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="reg-subject-choice" value="physics" class="peer sr-only">
+                                    <div class="p-2.5 rounded-xl border-2 border-slate-200 peer-checked:border-sky-600 peer-checked:bg-sky-50 text-center transition">
+                                        <i class="fa-solid fa-bolt-lightning text-sky-600 text-sm mb-0.5 block"></i>
+                                        <span class="font-extrabold text-[11px] block text-slate-900">الفيزياء فقط</span>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
                     </div>
 
                     <div id="reg-parent-code-box" class="hidden space-y-2">
@@ -1238,8 +1360,9 @@
                         <p class="text-xs text-amber-900">
                             بانتظار موافقة <strong>MISS/ NERMEEN SAAD</strong> وإرسال كود التفعيل إليك لإتمام التسجيل النهائي.
                         </p>
-                        <div class="p-2.5 rounded-xl bg-white border border-amber-300 text-xs text-slate-700">
-                            رقم الطلب: <strong id="pending-req-id" class="font-mono text-indigo-700">REQ-100</strong> • كود الطالب: <strong id="pending-st-code" class="font-mono text-emerald-700">ST-105</strong>
+                        <div class="p-2.5 rounded-xl bg-white border border-amber-300 text-xs text-slate-700 space-y-1">
+                            <div>رقم الطلب: <strong id="pending-req-id" class="font-mono text-indigo-700">REQ-100</strong> • كود الطالب: <strong id="pending-st-code" class="font-mono text-emerald-700">ST-105</strong></div>
+                            <div id="pending-reg-scope" class="text-[11px] font-bold text-slate-600"></div>
                         </div>
                     </div>
                     <div class="flex gap-2">
@@ -1492,7 +1615,7 @@
                     <span id="pdf-modal-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-white/20 text-white"></span>
                     <h3 id="pdf-modal-title" class="text-lg sm:text-xl font-black mt-1"></h3>
                 </div>
-                <button type="button" onclick="closeModal('modal-pdf-viewer')" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+                <button type="button" onclick="closePdfViewerModal()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
@@ -1655,9 +1778,9 @@
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
-            <div id="viewer-body" class="p-6 overflow-y-auto space-y-5 text-slate-700 leading-relaxed"></div>
+            <div id="viewer-body" class="relative p-6 overflow-y-auto space-y-5 text-slate-700 leading-relaxed"></div>
             <div class="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between no-print">
-                <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs sm:text-sm transition flex items-center gap-2">
+                <button type="button" onclick="window.print()" class="teacher-only hidden px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs sm:text-sm transition flex items-center gap-2">
                     <i class="fa-solid fa-print"></i>
                     <span>طباعة الملخص</span>
                 </button>
@@ -1687,7 +1810,7 @@
                 </div>
             </div>
 
-            <div id="quiz-body-container" class="p-6 overflow-y-auto flex-1 space-y-6"></div>
+            <div id="quiz-body-container" class="relative p-6 overflow-y-auto flex-1 space-y-6"></div>
 
             <div id="quiz-footer" class="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
                 <span id="quiz-progress-text" class="text-xs sm:text-sm font-bold text-slate-600"></span>
@@ -1759,19 +1882,46 @@
         </div>
     </div>
 
-    <!-- 13. Add New Exam Modal -->
+    <!-- 13. Add New Exam Modal (Interactive Questions OR PDF Exam) -->
     <div id="modal-add-exam" class="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm hidden flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden fade-in">
+        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden fade-in">
             <div class="p-5 bg-emerald-700 text-white flex items-center justify-between">
                 <h3 class="text-lg font-black flex items-center gap-2">
                     <i class="fa-solid fa-file-circle-plus"></i>
-                    <span>إنشاء امتحان إلكتروني جديد</span>
+                    <span>إنشاء امتحان جديد (تفاعلي أو PDF)</span>
                 </h3>
                 <button type="button" onclick="closeModal('modal-add-exam')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
             <form id="form-add-exam" onsubmit="handleSaveNewExam(event)" class="p-6 overflow-y-auto space-y-4">
+                <!-- Exam Format Switcher -->
+                <div>
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1.5">نوع الامتحان:</label>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="new-exam-format" value="interactive" checked onchange="toggleAddExamFormat()" class="peer sr-only">
+                            <div class="p-3 rounded-2xl border-2 border-slate-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-50/70 flex items-center gap-2.5 transition">
+                                <i class="fa-solid fa-list-check text-emerald-600 text-lg"></i>
+                                <div>
+                                    <div class="font-extrabold text-xs text-slate-900">امتحان تفاعلي (تصحيح تلقائي)</div>
+                                    <div class="text-[10px] text-slate-500">اختياري / صح وخطأ / أكمل</div>
+                                </div>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="new-exam-format" value="pdf" onchange="toggleAddExamFormat()" class="peer sr-only">
+                            <div class="p-3 rounded-2xl border-2 border-slate-200 peer-checked:border-rose-600 peer-checked:bg-rose-50/70 flex items-center gap-2.5 transition">
+                                <i class="fa-solid fa-file-pdf text-rose-600 text-lg"></i>
+                                <div>
+                                    <div class="font-extrabold text-xs text-slate-900">امتحان بصيغة PDF محمي</div>
+                                    <div class="text-[10px] text-slate-500">رفع ملف PDF أو رابط Google Drive</div>
+                                </div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">المادة:</label>
@@ -1790,25 +1940,67 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">الزمن (بالدقائق):</label>
-                        <input type="number" id="new-exam-duration" value="15" min="5" max="120" required class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold">
+                        <input type="number" id="new-exam-duration" value="15" min="5" max="180" required class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold">
                     </div>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">عنوان الامتحان:</label>
                     <input type="text" id="new-exam-title" required placeholder="مثال: اختبار شامل على الكيمياء العضوية" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold">
                 </div>
-                <div class="border-t border-slate-200 pt-4">
+
+                <!-- Interactive Questions Builder -->
+                <div id="exam-interactive-builder-box" class="border-t border-slate-200 pt-4">
                     <div class="flex items-center justify-between mb-3">
-                        <h4 class="text-sm font-extrabold text-slate-800">الأسئلة المضافة للامتحان:</h4>
+                        <h4 class="text-sm font-extrabold text-slate-800">الأسئلة المضافة للامتحان (اختياري / صح وخطأ / أكمل):</h4>
                         <button type="button" onclick="addQuestionFieldToModal()" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100">
                             <i class="fa-solid fa-plus ml-1"></i>إضافة سؤال آخر
                         </button>
                     </div>
                     <div id="new-exam-questions-container" class="space-y-4"></div>
                 </div>
+
+                <!-- PDF Exam Upload / URL Box -->
+                <div id="exam-pdf-upload-box" class="hidden border-t border-slate-200 pt-4 space-y-3">
+                    <div class="p-4 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="text-xs font-black text-rose-950"><i class="fa-brands fa-google-drive ml-1 text-emerald-600"></i>ملف امتحان PDF (محمي ضد التحميل والتصوير):</div>
+                            <button type="button" onclick="openDriveFolderShortcut('pdfs')" class="text-[11px] font-extrabold text-rose-700 hover:underline">
+                                <i class="fa-solid fa-folder-open ml-1"></i>فتح مجلد الـ PDF
+                            </button>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">1. رفع ملف امتحان PDF مباشرة إلى Google Drive:</label>
+                            <input type="file" id="new-exam-pdf-file" accept="application/pdf,.pdf" class="w-full p-2 bg-white border border-dashed border-rose-300 rounded-xl text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">2. أو لصق رابط امتحان PDF / Google Drive مباشرة:</label>
+                            <input type="url" id="new-exam-pdf-url" placeholder="https://drive.google.com/file/d/.../view" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs">
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">عدد الصفحات:</label>
+                                <input type="number" id="new-exam-pdf-pages" value="4" min="1" max="300" class="w-full p-2 bg-white border border-slate-200 rounded-xl text-xs font-bold">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-bold text-slate-700 mb-1">تعليمات أو وصف الامتحان:</label>
+                                <input type="text" id="new-exam-pdf-desc" placeholder="مثال: نموذج امتحان شامل — يمنع التصوير أو التحميل" class="w-full p-2 bg-white border border-slate-200 rounded-xl text-xs">
+                            </div>
+                        </div>
+                        <div id="exam-pdf-upload-progress-box" class="hidden space-y-1.5 pt-1">
+                            <div class="flex items-center justify-between text-[11px] font-bold text-rose-900">
+                                <span id="exam-pdf-upload-status-text">جاري رفع ملف الامتحان...</span>
+                                <span id="exam-pdf-upload-pct">0%</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-rose-200 rounded-full overflow-hidden">
+                                <div id="exam-pdf-upload-bar" class="h-full bg-rose-600 transition-all duration-200" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="pt-3 flex justify-end gap-2">
                     <button type="button" onclick="closeModal('modal-add-exam')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">إلغاء</button>
-                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow">نشر الامتحان</button>
+                    <button type="submit" id="btn-submit-new-exam" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow">نشر الامتحان</button>
                 </div>
             </form>
         </div>
@@ -1837,13 +2029,21 @@
                         <input type="text" id="st-name" required placeholder="مثال: كيرلس مجدي فوزي" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold">
                     </div>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">الصف الدراسي:</label>
                         <select id="st-grade" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold">
                             <option value="grade1">الصف الأول الثانوي</option>
                             <option value="grade2">الصف الثاني الثانوي</option>
                             <option value="grade3">الصف الثالث الثانوي</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">المواد المصرح بها:</label>
+                        <select id="st-allowed-subjects" class="w-full p-2.5 bg-indigo-50 border border-indigo-200 rounded-xl text-xs sm:text-sm font-bold text-indigo-950">
+                            <option value="both">الكيمياء والفيزياء معاً</option>
+                            <option value="chemistry">الكيمياء فقط</option>
+                            <option value="physics">الفيزياء فقط</option>
                         </select>
                     </div>
                     <div>
@@ -2016,6 +2216,144 @@
         </div>
     </div>
 
+    <!-- 17. IP Security & Anti-Capture Control Center Modal (Admin Only) -->
+    <div id="modal-security-center" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden fade-in border border-rose-500/30">
+            <div class="p-5 sm:p-6 bg-gradient-to-r from-slate-950 via-rose-950 to-slate-950 text-white flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-rose-600/25 border border-rose-400/50 text-amber-300 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg sm:text-xl font-black">درع حماية الملكية الفكرية ومنع التصوير والتسجيل</h3>
+                        <p class="text-xs text-rose-200 font-semibold">التحكم الكامل في سياسات الحماية، العلامة المائية، الحسابات المقفولة، وسجل المحاولات.</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeModal('modal-security-center')" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-6">
+                <!-- Live Shield Status Strip -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
+                        <div class="text-[11px] font-bold text-emerald-700">حماية لقطات الشاشة</div>
+                        <div class="text-sm font-black text-emerald-950 mt-0.5"><i class="fa-solid fa-circle-check text-emerald-600 ml-1"></i>مفعّلة ونشطة</div>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200">
+                        <div class="text-[11px] font-bold text-indigo-700">التعتيم الفوري عند الترك</div>
+                        <div class="text-sm font-black text-indigo-950 mt-0.5"><i class="fa-solid fa-eye-slash text-indigo-600 ml-1"></i>شاشة سوداء فورية</div>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
+                        <div class="text-[11px] font-bold text-amber-800">العلامة المائية</div>
+                        <div class="text-sm font-black text-amber-950 mt-0.5"><i class="fa-solid fa-fingerprint text-amber-600 ml-1"></i>ثابتة + متحركة</div>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-rose-50 border border-rose-200">
+                        <div class="text-[11px] font-bold text-rose-700">المخالفات المسجلة</div>
+                        <div id="security-violations-count-label" class="text-sm font-black text-rose-950 mt-0.5">0 مخالفة</div>
+                    </div>
+                </div>
+
+                <!-- Security Policy Configuration Form -->
+                <form onsubmit="handleSaveSecurityConfig(event)" class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+                    <h4 class="font-black text-slate-900 text-sm flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-rose-600"></i>
+                        <span>إعدادات الحماية الصارمة (مزامنة تلقائية لجميع الأجهزة)</span>
+                    </h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-bold text-slate-800">
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white border border-slate-200 cursor-pointer">
+                            <input type="checkbox" id="sec-cfg-strictIpLock" class="w-4 h-4 accent-rose-600">
+                            <span>قفل التحميل والطباعة والنسخ وكليك يمين نهائياً</span>
+                        </label>
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white border border-slate-200 cursor-pointer">
+                            <input type="checkbox" id="sec-cfg-blockScreenshots" class="w-4 h-4 accent-rose-600">
+                            <span>حظر أزرار واختصارات السكرين شوت وتعتيم الشاشة</span>
+                        </label>
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white border border-slate-200 cursor-pointer">
+                            <input type="checkbox" id="sec-cfg-blurOnFocusLoss" class="w-4 h-4 accent-rose-600">
+                            <span>تعتيم وإيقاف الفيديو فوراً عند مغادرة النافذة / التطبيق</span>
+                        </label>
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white border border-slate-200 cursor-pointer">
+                            <input type="checkbox" id="sec-cfg-dynamicWatermark" class="w-4 h-4 accent-rose-600">
+                            <span>عرض العلامة المائية المتكررة والمتحركة بكود الطالب</span>
+                        </label>
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white border border-slate-200 cursor-pointer">
+                            <input type="checkbox" id="sec-cfg-blockDevTools" class="w-4 h-4 accent-rose-600">
+                            <span>منع أدوات المطورين (F12 / Inspect / View Source)</span>
+                        </label>
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white border border-slate-200 cursor-pointer">
+                            <input type="checkbox" id="sec-cfg-blockScreenCaptureApi" class="w-4 h-4 accent-rose-600">
+                            <span>حظر واجهة تسجيل الشاشة بالمتصفح ووضع PiP</span>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center pt-1">
+                        <div>
+                            <label class="block text-xs font-extrabold text-slate-700 mb-1">الحد الأقصى للمخالفات قبل القفل التلقائي للحساب:</label>
+                            <input type="number" id="sec-cfg-maxStrikes" min="1" max="25" value="5" class="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-mono font-black">
+                        </div>
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-950 cursor-pointer sm:mt-5">
+                            <input type="checkbox" id="sec-cfg-exemptAdmin" class="w-4 h-4 accent-amber-600">
+                            <span>استثناء حساب الأدمن (MISS/ NERMEEN SAAD) أثناء الإدارة</span>
+                        </label>
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="submit" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs shadow-md transition">
+                            <i class="fa-solid fa-shield-check ml-1"></i>حفظ وتطبيق سياسات الأمان
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Locked Accounts Panel -->
+                <div class="p-5 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-3">
+                    <h4 class="font-black text-rose-950 text-sm flex items-center gap-2">
+                        <i class="fa-solid fa-user-lock text-rose-600"></i>
+                        <span>الحسابات المقفولة تلقائياً بسبب مخالفات الأمان</span>
+                    </h4>
+                    <div id="security-locked-accounts-list" class="space-y-2"></div>
+                </div>
+
+                <!-- Security Violations Log -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <h4 class="font-black text-slate-900 text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-list-ul text-indigo-600"></i>
+                            <span>سجل محاولات التصوير أو التسجيل أو النسخ</span>
+                        </h4>
+                        <button type="button" onclick="clearSecurityViolationsLog()" class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold text-xs transition">
+                            <i class="fa-solid fa-trash-can ml-1"></i>مسح السجل
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto rounded-2xl border border-slate-200">
+                        <table class="w-full text-right text-xs">
+                            <thead class="bg-slate-900 text-white">
+                                <tr>
+                                    <th class="py-2.5 px-3 font-extrabold">الطالب</th>
+                                    <th class="py-2.5 px-3 font-extrabold">الكود</th>
+                                    <th class="py-2.5 px-3 font-extrabold">نوع المخالفة</th>
+                                    <th class="py-2.5 px-3 font-extrabold">المحتوى</th>
+                                    <th class="py-2.5 px-3 font-extrabold">الوقت</th>
+                                    <th class="py-2.5 px-3 font-extrabold">الجهاز</th>
+                                </tr>
+                            </thead>
+                            <tbody id="security-violations-tbody" class="divide-y divide-slate-100 bg-white"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Honest Technical Note on Browser vs Hardware DRM -->
+                <div class="p-4 rounded-2xl bg-slate-900 text-slate-200 text-xs leading-relaxed space-y-1.5 border border-slate-700">
+                    <div class="font-black text-amber-300 flex items-center gap-1.5">
+                        <i class="fa-solid fa-circle-info"></i>
+                        <span>ملاحظة تقنية هامة حول حماية المتصفح مقابل الحماية على مستوى النظام (OS/DRM):</span>
+                    </div>
+                    <p>تم تفعيل أقصى درجات الحماية الممكنة داخل المتصفح والـ PWA (منع الكليك يمين، النسخ، السحب، الطباعة، الحفظ، اختصارات السكرين شوت، أدوات المطورين، واجهة تسجيل الشاشة بالمتصفح، وضع PiP، التعتيم التلقائي عند فقدان التركيز، العلامة المائية الثابتة والمتحركة بكود الطالب، والقفل التلقائي للحساب).</p>
+                    <p class="text-slate-400">أما برامج تسجيل الشاشة الخارجية على مستوى نظام التشغيل (OS) أو التصوير بكاميرا هاتف أخرى فلا يستطيع أي موقع ويب ثابت منعها تقنياً بنسبة 100% على مستوى النظام؛ وللوصول لشاشة سوداء على مستوى نظام التشغيل في الفيديوهات مستقبلاً يلزم بث الفيديو عبر خدمة DRM مخصصة (مثل VdoCipher أو Bunny.net DRM) أو تطبيق أندرويد أصلي يفعل <code class="text-amber-200">FLAG_SECURE</code>.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Notification -->
     <div id="toast-container" class="fixed bottom-20 md:bottom-5 left-5 z-50 space-y-2 pointer-events-none"></div>
 
@@ -2028,7 +2366,7 @@
                 </div>
                 <div>
                     <p class="font-black text-white text-sm sm:text-base">منصة MISS/ NERMEEN SAAD التعليمية</p>
-                    <p class="text-xs text-slate-400 mt-0.5">الكيمياء والفيزياء • أولى وثانية وثالثة ثانوي • <span class="text-[#f3d796] font-mono font-bold">v4.5</span></p>
+                    <p class="text-xs text-slate-400 mt-0.5">الكيمياء والفيزياء • أولى وثانية وثالثة ثانوي • <span class="text-[#f3d796] font-mono font-bold">v5.0 • محمي بدرع الملكية الفكرية</span></p>
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
@@ -2462,6 +2800,19 @@
                 freeTrialActive: true,
                 freeTrialEndsAt: Date.now() + (3 * 24 * 60 * 60 * 1000)
             },
+            securityConfig: {
+                strictIpLock: true,
+                blockScreenshots: true,
+                blurOnFocusLoss: true,
+                dynamicWatermark: true,
+                blockDevTools: true,
+                blockScreenCaptureApi: true,
+                watermarkOpacity: 0.16,
+                maxStrikesBeforeLock: 5,
+                exemptTeacherAdmin: true
+            },
+            securityViolations: [],
+            lockedAccounts: {},
             selectedSubPlan: 'monthly',
             tempReceiptImg: '',
             tempReceiptFile: null,
@@ -2760,6 +3111,106 @@
             return state.students.find(s => s.code.toUpperCase() === (code || '').toUpperCase()) || null;
         }
 
+        function normalizeAllowedSubjects(val) {
+            const valid = ['chemistry', 'physics'];
+            if (Array.isArray(val)) {
+                const filtered = Array.from(new Set(val.filter(s => valid.includes(s))));
+                return filtered.length ? filtered : ['chemistry', 'physics'];
+            }
+            if (val === 'chemistry' || val === 'physics') return [val];
+            return ['chemistry', 'physics'];
+        }
+
+        function subjectChoiceToArray(choice) {
+            if (choice === 'chemistry') return ['chemistry'];
+            if (choice === 'physics') return ['physics'];
+            return ['chemistry', 'physics'];
+        }
+
+        function subjectsArrayToChoice(arr) {
+            const norm = normalizeAllowedSubjects(arr);
+            return norm.length === 1 ? norm[0] : 'both';
+        }
+
+        function formatAllowedSubjectsArabic(arr) {
+            const norm = normalizeAllowedSubjects(arr);
+            if (norm.length >= 2) return 'الكيمياء والفيزياء معاً';
+            return norm[0] === 'chemistry' ? 'الكيمياء فقط' : 'الفيزياء فقط';
+        }
+
+        function getCurrentStudentAccessScope() {
+            if (state.role === 'teacher' && state.isTeacherAuthenticated) {
+                return { restricted: false, grade: 'all', subjects: ['chemistry', 'physics'] };
+            }
+            if (state.role === 'student' && state.currentUser && state.currentUser.studentCode) {
+                const st = getActiveStudentRecord();
+                const codeUpper = String(state.currentUser.studentCode).toUpperCase();
+                const acc = (state.accounts || []).find(a => a.role === 'student' && String(a.studentCode || '').toUpperCase() === codeUpper);
+                const grade = (st && st.grade) || (acc && acc.grade) || state.currentUser.grade || '';
+                const rawSubjs = (st && Array.isArray(st.allowedSubjects))
+                    ? st.allowedSubjects
+                    : ((acc && Array.isArray(acc.allowedSubjects)) ? acc.allowedSubjects : state.currentUser.allowedSubjects);
+                const subjects = normalizeAllowedSubjects(rawSubjs);
+                if (['grade1', 'grade2', 'grade3'].includes(grade)) {
+                    return { restricted: true, grade, subjects };
+                }
+            }
+            return { restricted: false, grade: 'all', subjects: ['chemistry', 'physics'] };
+        }
+
+        function canCurrentUserAccessItem(itemGrade, itemSubject) {
+            const scope = getCurrentStudentAccessScope();
+            if (!scope.restricted) return true;
+            const gradeOk = !itemGrade || itemGrade === 'all' || itemGrade === scope.grade;
+            const subjOk = !itemSubject || itemSubject === 'all' || scope.subjects.includes(itemSubject);
+            return gradeOk && subjOk;
+        }
+
+        function enforceStudentAccessFilters() {
+            const scope = getCurrentStudentAccessScope();
+            if (!scope.restricted) return;
+            state.gradeFilter = scope.grade;
+            if (scope.subjects.length === 1) {
+                state.subjectFilter = scope.subjects[0];
+            } else if (state.subjectFilter !== 'all' && !scope.subjects.includes(state.subjectFilter)) {
+                state.subjectFilter = 'all';
+            }
+        }
+
+        function syncFilterDockAccessUI() {
+            const scope = getCurrentStudentAccessScope();
+            ['all', 'grade1', 'grade2', 'grade3'].forEach(g => {
+                const btn = document.getElementById(`grade-btn-${g}`);
+                if (!btn) return;
+                const isVisible = !scope.restricted || g === scope.grade;
+                const activeCls = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black transition-all bg-[#e5b965] text-[#091124] shadow';
+                const idleCls = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-200 hover:bg-white/10';
+                btn.className = (g === state.gradeFilter ? activeCls : idleCls) + (isVisible ? '' : ' hidden');
+            });
+
+            const activeStyles = {
+                all: 'subj-card group text-right p-4 rounded-2xl border bg-[#e5b965]/15 border-[#e5b965]/60 text-white shadow-lg',
+                chemistry: 'subj-card group text-right p-4 rounded-2xl border bg-emerald-500/15 border-emerald-400/60 text-white shadow-lg',
+                physics: 'subj-card group text-right p-4 rounded-2xl border bg-sky-500/15 border-sky-400/60 text-white shadow-lg'
+            };
+            const idleHover = {
+                all: 'hover:bg-[#e5b965]/10 hover:border-[#e5b965]/40',
+                chemistry: 'hover:bg-emerald-500/10 hover:border-emerald-400/40',
+                physics: 'hover:bg-sky-500/10 hover:border-sky-400/40'
+            };
+            ['all', 'chemistry', 'physics'].forEach(s => {
+                const card = document.getElementById(`subj-card-${s}`);
+                if (!card) return;
+                const isVisible = !scope.restricted || (scope.subjects.length === 1 ? s === scope.subjects[0] : (s === 'all' || scope.subjects.includes(s)));
+                const baseCls = (s === state.subjectFilter)
+                    ? activeStyles[s]
+                    : `subj-card group text-right p-4 rounded-2xl border bg-white/[0.04] border-white/10 ${idleHover[s]} text-white`;
+                card.className = baseCls + (isVisible ? '' : ' hidden');
+            });
+
+            updateFilterIndicator();
+        }
+
         function canCurrentUserPreviewContent() {
             if (state.role === 'teacher' && state.isTeacherAuthenticated) return true;
             if (isFreeTrialCurrentlyValid()) return true;
@@ -2769,12 +3220,14 @@
 
         function canCurrentUserDownloadPdf() {
             if (state.role === 'teacher' && state.isTeacherAuthenticated) return true;
+            if (!state.securityConfig || state.securityConfig.strictIpLock !== false) return false;
             const st = getActiveStudentRecord();
             return !!(st && st.canDownloadPdf === true);
         }
 
         function canCurrentUserDownloadVideo() {
             if (state.role === 'teacher' && state.isTeacherAuthenticated) return true;
+            if (!state.securityConfig || state.securityConfig.strictIpLock !== false) return false;
             const st = getActiveStudentRecord();
             return !!(st && st.canDownloadVideo === true);
         }
@@ -3025,6 +3478,25 @@
             showToast(`${st.canDownloadVideo ? 'تم فتح صلاحية تحميل الفيديو' : 'تم منع تحميل الفيديو'} للحساب (${st.name})`, st.canDownloadVideo ? 'emerald' : 'rose');
         }
 
+        function updateStudentAllowedSubjects(studentCode, choiceValue) {
+            if (!state.isTeacherAuthenticated) return;
+            const st = state.students.find(s => String(s.code).toUpperCase() === String(studentCode).toUpperCase());
+            if (!st) return;
+            const allowed = subjectChoiceToArray(choiceValue);
+            st.allowedSubjects = allowed.slice();
+            (state.accounts || []).forEach(acc => {
+                if (acc.role === 'student' && String(acc.studentCode || '').toUpperCase() === String(studentCode).toUpperCase()) {
+                    acc.allowedSubjects = allowed.slice();
+                }
+            });
+            if (state.currentUser && String(state.currentUser.studentCode || '').toUpperCase() === String(studentCode).toUpperCase()) {
+                state.currentUser.allowedSubjects = allowed.slice();
+            }
+            renderAll();
+            persistAdminState('تحديث المواد المصرح بها للطالب...');
+            showToast(`تم تحديث المواد المصرح بها للطالب (${st.name}) إلى: ${formatAllowedSubjectsArabic(allowed)}`, 'emerald');
+        }
+
         // --- ADMIN DELETE ACCOUNT (Student + Linked Parent + Accounts) ---
         function deleteStudentAccountCompletely(studentCode) {
             if (!state.isTeacherAuthenticated) return;
@@ -3123,13 +3595,14 @@
             const tbody = document.getElementById('accounts-permissions-tbody');
             if (tbody) {
                 if (state.students.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-500 font-bold">لا توجد حسابات مسجلة حالياً.</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-500 font-bold">لا توجد حسابات مسجلة حالياً.</td></tr>`;
                     return;
                 }
                 tbody.innerHTML = state.students.map(st => {
                     const subLabel = st.isSubscribed
                         ? (st.subscriptionPlan === 'annual' ? 'مشترك (سنوي)' : st.subscriptionPlan === 'monthly' ? 'مشترك (شهري)' : 'مشترك')
                         : 'غير مشترك';
+                    const subjChoice = subjectsArrayToChoice(st.allowedSubjects);
                     return `
                     <tr class="hover:bg-slate-50 transition">
                         <td class="py-3 px-3 font-mono font-black text-indigo-700">${st.code}</td>
@@ -3138,6 +3611,13 @@
                             <div class="text-[11px] text-slate-500">ولي الأمر: ${st.parentName || 'غير محدد'}</div>
                         </td>
                         <td class="py-3 px-3 text-xs font-bold text-slate-600">${GRADE_META[st.grade]}</td>
+                        <td class="py-3 px-3">
+                            <select onchange="updateStudentAllowedSubjects('${st.code}', this.value)" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold border border-indigo-200 bg-indigo-50 text-indigo-950 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="both" ${subjChoice === 'both' ? 'selected' : ''}>الكيمياء والفيزياء</option>
+                                <option value="chemistry" ${subjChoice === 'chemistry' ? 'selected' : ''}>الكيمياء فقط</option>
+                                <option value="physics" ${subjChoice === 'physics' ? 'selected' : ''}>الفيزياء فقط</option>
+                            </select>
+                        </td>
                         <td class="py-3 px-3">
                             <button type="button" onclick="toggleAccountSubscription('${st.code}')" class="px-2.5 py-1 rounded-full text-xs font-extrabold transition ${
                                 st.isSubscribed ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-slate-200 text-slate-700'
@@ -3646,6 +4126,21 @@
                 state.currentUser = { name: 'MISS/ NERMEEN SAAD', role: 'teacher' };
             }
 
+            if (role === 'student' && state.currentUser && state.currentUser.studentCode) {
+                const linkedSt = getActiveStudentRecord();
+                if (linkedSt) {
+                    state.currentUser.grade = linkedSt.grade || state.currentUser.grade;
+                    state.currentUser.cleanName = linkedSt.name || state.currentUser.cleanName;
+                    if (Array.isArray(linkedSt.allowedSubjects)) {
+                        state.currentUser.allowedSubjects = linkedSt.allowedSubjects.slice();
+                    }
+                }
+                enforceStudentAccessFilters();
+            } else {
+                state.gradeFilter = 'all';
+                state.subjectFilter = 'all';
+            }
+
             document.getElementById('current-user-display').textContent = state.currentUser?.name || GUEST_USER_OBJ.name;
 
             const codePill = document.getElementById('current-user-code-pill');
@@ -3681,7 +4176,10 @@
             const teacherBanner = document.getElementById('teacher-mode-banner');
 
             if (role === 'student') {
-                badge.textContent = 'حساب طالب';
+                const scope = getCurrentStudentAccessScope();
+                badge.textContent = scope.restricted
+                    ? `حساب طالب • ${GRADE_META[scope.grade] || ''} (${formatAllowedSubjectsArabic(scope.subjects)})`
+                    : 'حساب طالب';
                 badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200';
                 teacherBanner.classList.add('hidden');
                 applyRolePermissions();
@@ -3838,6 +4336,8 @@
             const password = document.getElementById('reg-password').value.trim();
             const grade = document.getElementById('reg-grade').value;
             const parentPhone = (document.getElementById('reg-parent-phone')?.value || '01000000000').trim();
+            const regSubjChoice = document.querySelector('input[name="reg-subject-choice"]:checked')?.value || 'both';
+            const requestedSubjects = role === 'student' ? subjectChoiceToArray(regSubjChoice) : ['chemistry', 'physics'];
 
             let studentCode = '';
             if (role === 'student') {
@@ -3860,6 +4360,8 @@
                 username,
                 password,
                 grade,
+                requestedSubjects,
+                approvedSubjects: requestedSubjects.slice(),
                 parentPhone,
                 studentCode,
                 activationCode,
@@ -3876,6 +4378,12 @@
             document.getElementById('form-auth-register').classList.add('hidden');
             document.getElementById('pending-req-id').textContent = reqId;
             document.getElementById('pending-st-code').textContent = studentCode;
+            const scopeEl = document.getElementById('pending-reg-scope');
+            if (scopeEl) {
+                scopeEl.textContent = role === 'student'
+                    ? `${GRADE_META[grade] || ''} • ${formatAllowedSubjectsArabic(requestedSubjects)}`
+                    : 'حساب ولي أمر';
+            }
             document.getElementById('reg-pending-confirmation').classList.remove('hidden');
 
             showToast('تم إرسال طلب التسجيل وكود التفعيل إلى لوحة تحكم الأدمن!', 'amber');
@@ -3884,12 +4392,21 @@
         function approveRegistrationRequest(reqId) {
             const req = state.regRequests.find(r => r.id === reqId);
             if (!req) return;
+            if (req.role === 'student') {
+                const overrideSel = document.getElementById(`approve-subjects-${req.id}`);
+                req.approvedSubjects = overrideSel
+                    ? subjectChoiceToArray(overrideSel.value)
+                    : normalizeAllowedSubjects(req.approvedSubjects || req.requestedSubjects);
+            } else {
+                req.approvedSubjects = ['chemistry', 'physics'];
+            }
             req.status = 'approved';
             ensureStudentAndParentLinked(req);
             renderApprovalsSection();
             renderParentsSection();
             persistAdminState('الموافقة على طلب تسجيل...');
-            showToast(`تمت الموافقة! انسخي كود التفعيل (${req.activationCode}) لإرساله للطالب.`, 'emerald');
+            const subjSummary = req.role === 'student' ? ` (${formatAllowedSubjectsArabic(req.approvedSubjects)})` : '';
+            showToast(`تمت الموافقة${subjSummary}! انسخي كود التفعيل (${req.activationCode}) لإرساله للطالب.`, 'emerald');
         }
 
         function rejectRegistrationRequest(reqId) {
@@ -3906,6 +4423,7 @@
 
         function ensureStudentAndParentLinked(req) {
             let st = state.students.find(s => s.code.toUpperCase() === req.studentCode.toUpperCase());
+            const approvedSubjects = normalizeAllowedSubjects(req.approvedSubjects || req.requestedSubjects);
 
             if (req.role === 'student') {
                 if (!st) {
@@ -3913,6 +4431,7 @@
                         code: req.studentCode,
                         name: req.name,
                         grade: req.grade,
+                        allowedSubjects: approvedSubjects.slice(),
                         parentName: `ولي أمر الطالب ${req.name}`,
                         parentPhone: req.parentPhone || '01000000000',
                         attendance: 100,
@@ -3923,10 +4442,13 @@
                         canDownloadPdf: false,
                         canDownloadVideo: false,
                         examHistory: [],
-                        note: `تم تفعيل حساب الطالب (${req.name}) بكود (${req.studentCode}) وربطه مباشرة بحساب ولي الأمر.`,
+                        note: `تم تفعيل حساب الطالب (${req.name}) بكود (${req.studentCode}) — ${GRADE_META[req.grade] || ''} (${formatAllowedSubjectsArabic(approvedSubjects)}) وربطه بولي الأمر.`,
                         messages: []
                     };
                     state.students.unshift(st);
+                } else {
+                    st.grade = req.grade;
+                    st.allowedSubjects = approvedSubjects.slice();
                 }
             } else if (req.role === 'parent') {
                 if (!st) {
@@ -3934,6 +4456,7 @@
                         code: req.studentCode,
                         name: `طالب مرتبط بالكود ${req.studentCode}`,
                         grade: req.grade || 'grade1',
+                        allowedSubjects: ['chemistry', 'physics'],
                         parentName: req.name,
                         parentPhone: req.parentPhone || '01000000000',
                         attendance: 95,
@@ -3961,9 +4484,15 @@
                 name: req.role === 'student' ? `طالب: ${req.name}` : `ولي أمر: ${req.name}`,
                 cleanName: req.name,
                 grade: req.grade,
+                allowedSubjects: req.role === 'student' ? approvedSubjects.slice() : ['chemistry', 'physics'],
                 studentCode: req.studentCode
             };
-            if (!existingAcc) state.accounts.push(accObj);
+            if (!existingAcc) {
+                state.accounts.push(accObj);
+            } else {
+                existingAcc.grade = accObj.grade;
+                existingAcc.allowedSubjects = accObj.allowedSubjects.slice();
+            }
             return accObj;
         }
 
@@ -4000,7 +4529,8 @@
             closeModal('modal-auth');
             setRole(activatedAcc.role, activatedAcc);
 
-            document.getElementById('issued-student-name-display').textContent = `${req.name} — ${GRADE_META[req.grade] || ''}`;
+            const subjInfo = req.role === 'student' ? ` • ${formatAllowedSubjectsArabic(activatedAcc.allowedSubjects)}` : '';
+            document.getElementById('issued-student-name-display').textContent = `${req.name} — ${GRADE_META[req.grade] || ''}${subjInfo}`;
             document.getElementById('issued-student-code-display').textContent = req.studentCode;
             document.getElementById('modal-student-code-issued').classList.remove('hidden');
 
@@ -4119,6 +4649,10 @@
                     ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-extrabold">✓ معتمد</span>`
                     : `<span class="px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-xs font-extrabold">✕ مرفوض</span>`;
 
+                const reqSubjects = normalizeAllowedSubjects(req.requestedSubjects || ['chemistry', 'physics']);
+                const appSubjects = normalizeAllowedSubjects(req.approvedSubjects || reqSubjects);
+                const reqChoice = subjectsArrayToChoice(reqSubjects);
+
                 return `
                     <div class="bg-slate-50 rounded-2xl p-5 border-2 ${req.status === 'pending' ? 'border-indigo-300' : 'border-slate-200'} flex flex-col justify-between space-y-4">
                         <div class="space-y-2">
@@ -4131,6 +4665,13 @@
                             </div>
                             <h4 class="text-base font-black text-slate-900">${req.name}</h4>
                             <p class="text-xs text-slate-500">المستخدم: <strong class="font-mono">${req.username}</strong> • ${GRADE_META[req.grade] || ''}</p>
+                            ${req.role === 'student' ? `
+                                <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                    <span class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 font-extrabold">
+                                        طلب الطالب: ${formatAllowedSubjectsArabic(reqSubjects)}
+                                    </span>
+                                </div>
+                            ` : ''}
                             <div class="p-3 rounded-xl bg-white border border-slate-200 grid grid-cols-2 gap-2 text-center">
                                 <div>
                                     <span class="block text-[10px] text-slate-500">كود الطالب</span>
@@ -4148,6 +4689,16 @@
 
                         ${req.status === 'pending' ? `
                             <div class="pt-2 border-t border-slate-200 space-y-2">
+                                ${req.role === 'student' ? `
+                                    <div class="bg-white border border-indigo-200 rounded-xl p-2.5">
+                                        <label for="approve-subjects-${req.id}" class="block text-[11px] font-extrabold text-slate-700 mb-1">اعتماد المواد للطالب (يمكنك تعديل اختياره):</label>
+                                        <select id="approve-subjects-${req.id}" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-800">
+                                            <option value="both" ${reqChoice === 'both' ? 'selected' : ''}>الكيمياء والفيزياء معاً</option>
+                                            <option value="chemistry" ${reqChoice === 'chemistry' ? 'selected' : ''}>الكيمياء فقط</option>
+                                            <option value="physics" ${reqChoice === 'physics' ? 'selected' : ''}>الفيزياء فقط</option>
+                                        </select>
+                                    </div>
+                                ` : ''}
                                 <input type="text" id="reject-reason-${req.id}" placeholder="سبب الرفض (اختياري)..." class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs">
                                 <div class="flex gap-2">
                                     <button type="button" onclick="approveRegistrationRequest('${req.id}')" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow">موافقة وإرسال الكود</button>
@@ -4155,9 +4706,16 @@
                                 </div>
                             </div>
                         ` : req.status === 'approved' ? `
-                            <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-200">
-                                <span class="text-emerald-700 font-bold">مربوط بولي الأمر تلقائياً</span>
-                                <button type="button" onclick="copyTextToClipboard('${req.activationCode}', 'تم نسخ كود التفعيل!')" class="px-3 py-1 rounded-lg bg-indigo-100 text-indigo-800 font-extrabold">نسخ الكود</button>
+                            <div class="space-y-1.5 pt-2 border-t border-slate-200 text-xs">
+                                ${req.role === 'student' ? `
+                                    <div class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-extrabold text-[11px]">
+                                        المواد المعتمدة: ${formatAllowedSubjectsArabic(appSubjects)}
+                                    </div>
+                                ` : ''}
+                                <div class="flex items-center justify-between">
+                                    <span class="text-emerald-700 font-bold">مربوط بولي الأمر تلقائياً</span>
+                                    <button type="button" onclick="copyTextToClipboard('${req.activationCode}', 'تم نسخ كود التفعيل!')" class="px-3 py-1 rounded-lg bg-indigo-100 text-indigo-800 font-extrabold">نسخ الكود</button>
+                                </div>
                             </div>
                         ` : `<div class="text-xs font-bold text-rose-700">سبب الرفض: ${req.rejectReason}</div>`}
                     </div>
@@ -4167,44 +4725,51 @@
 
         // --- Global Filters ---
         function setGradeFilter(grade) {
+            const scope = getCurrentStudentAccessScope();
+            if (scope.restricted && grade !== scope.grade) {
+                showToast(`حسابك مقيد بالصف: ${GRADE_META[scope.grade]} فقط.`, 'amber');
+                state.gradeFilter = scope.grade;
+                syncFilterDockAccessUI();
+                renderAll();
+                return;
+            }
             state.gradeFilter = grade;
-            ['all', 'grade1', 'grade2', 'grade3'].forEach(g => {
-                const btn = document.getElementById(`grade-btn-${g}`);
-                if (!btn) return;
-                if (g === grade) btn.className = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black transition-all bg-[#e5b965] text-[#091124] shadow';
-                else btn.className = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-200 hover:bg-white/10';
-            });
-            updateFilterIndicator();
+            syncFilterDockAccessUI();
             renderAll();
         }
 
         function setSubjectFilter(subject) {
+            const scope = getCurrentStudentAccessScope();
+            if (scope.restricted) {
+                if (scope.subjects.length === 1 && subject !== scope.subjects[0]) {
+                    showToast(`حسابك مسجل في مادة (${SUBJECT_META[scope.subjects[0]].name}) فقط.`, 'amber');
+                    state.subjectFilter = scope.subjects[0];
+                    syncFilterDockAccessUI();
+                    renderAll();
+                    return;
+                }
+                if (subject !== 'all' && !scope.subjects.includes(subject)) {
+                    showToast('هذه المادة غير مفعلة في حسابك حالياً.', 'amber');
+                    enforceStudentAccessFilters();
+                    syncFilterDockAccessUI();
+                    renderAll();
+                    return;
+                }
+            }
             state.subjectFilter = subject;
-            const activeStyles = {
-                all: 'subj-card group text-right p-4 rounded-2xl border bg-[#e5b965]/15 border-[#e5b965]/60 text-white shadow-lg',
-                chemistry: 'subj-card group text-right p-4 rounded-2xl border bg-emerald-500/15 border-emerald-400/60 text-white shadow-lg',
-                physics: 'subj-card group text-right p-4 rounded-2xl border bg-sky-500/15 border-sky-400/60 text-white shadow-lg'
-            };
-            const idleHover = {
-                all: 'hover:bg-[#e5b965]/10 hover:border-[#e5b965]/40',
-                chemistry: 'hover:bg-emerald-500/10 hover:border-emerald-400/40',
-                physics: 'hover:bg-sky-500/10 hover:border-sky-400/40'
-            };
-            ['all', 'chemistry', 'physics'].forEach(s => {
-                const card = document.getElementById(`subj-card-${s}`);
-                if (!card) return;
-                if (s === subject) card.className = activeStyles[s];
-                else card.className = `subj-card group text-right p-4 rounded-2xl border bg-white/[0.04] border-white/10 ${idleHover[s]} text-white`;
-            });
-            updateFilterIndicator();
+            syncFilterDockAccessUI();
             renderAll();
         }
 
         function updateFilterIndicator() {
+            const scope = getCurrentStudentAccessScope();
             const subjText = state.subjectFilter === 'all' ? 'الكيمياء والفيزياء' : SUBJECT_META[state.subjectFilter].name;
             const gradeText = state.gradeFilter === 'all' ? 'جميع الصفوف الثانوية' : GRADE_META[state.gradeFilter];
             const ind = document.getElementById('current-filter-indicator');
-            if (ind) ind.textContent = `عرض: ${subjText} • ${gradeText}`;
+            if (ind) {
+                const prefix = scope.restricted ? 'نطاق حسابك' : 'عرض';
+                ind.textContent = `${prefix}: ${subjText} • ${gradeText}`;
+            }
         }
 
         function setCurriculumSubTab(sub) {
@@ -4222,6 +4787,7 @@
         function renderCurriculumItems() {
             const searchVal = (document.getElementById('curriculum-search')?.value || '').trim().toLowerCase();
             const baseFiltered = state.curriculum.filter(item => {
+                if (!canCurrentUserAccessItem(item.grade, item.subject)) return false;
                 const matchGrade = state.gradeFilter === 'all' || item.grade === state.gradeFilter;
                 const matchSubj = state.subjectFilter === 'all' || item.subject === state.subjectFilter;
                 const matchSearch = !searchVal || item.title.toLowerCase().includes(searchVal) || item.summary.toLowerCase().includes(searchVal);
@@ -4276,6 +4842,10 @@
         }
 
         function openContentViewer(id) {
+            if (window.PlatformSecurityShield && window.PlatformSecurityShield.isCurrentAccountLocked()) {
+                window.PlatformSecurityShield.sync(state);
+                return;
+            }
             if (!canCurrentUserPreviewContent()) {
                 showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك (الشهري أو السنوي) عبر InstaPay للاطلاع على الملخصات والمراجعات.', 'amber');
                 openSubscriptionModal();
@@ -4283,17 +4853,29 @@
             }
             const item = state.curriculum.find(i => i.id === id);
             if (!item) return;
+            if (!canCurrentUserAccessItem(item.grade, item.subject)) {
+                showToast('عذراً، هذا المحتوى غير متاح لصفك الدراسي أو المادة المسجل بها!', 'rose');
+                return;
+            }
             const sMeta = SUBJECT_META[item.subject];
+            const isAdmin = window.PlatformSecurityShield
+                ? window.PlatformSecurityShield.isAdminExempt()
+                : (state.role === 'teacher' && state.isTeacherAuthenticated);
             const canDownload = canCurrentUserDownloadPdf();
-            const studentWatermark = `${state.currentUser?.cleanName || 'MISS NERMEEN'} | ${state.currentUser?.studentCode || 'ADMIN'}`;
+            const studentWatermark = `${state.currentUser?.cleanName || 'MISS NERMEEN'} | ${state.currentUser?.studentCode || 'GUEST'}`;
+
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.detachStageWatermark('viewer-body');
+            }
 
             document.getElementById('viewer-badges').innerHTML = `
                 <span class="px-3 py-1 rounded-full bg-white/15 text-white text-xs font-bold">${sMeta.name}</span>
                 <span class="px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-bold">${GRADE_META[item.grade]}</span>
             `;
             document.getElementById('viewer-title').textContent = item.title;
+            const guardAttrs = !isAdmin ? 'oncontextmenu="return false;" oncopy="return false;" oncut="return false;" ondragstart="return false;"' : '';
             document.getElementById('viewer-body').innerHTML = `
-                <div ${!canDownload ? 'oncontextmenu="return false;" oncopy="return false;" oncut="return false;" ondragstart="return false;" class="protected-content space-y-4"' : 'class="space-y-4"'}>
+                <div ${guardAttrs} class="${!isAdmin ? 'protected-content select-none' : ''} space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900 text-white text-[11px] font-bold">
                         <span><i class="fa-solid fa-shield-halved text-amber-400 ml-1"></i>معاينة محمية داخل منصة MISS/ NERMEEN SAAD</span>
                         <span class="font-mono text-amber-300">${studentWatermark}</span>
@@ -4311,12 +4893,15 @@
                     ${!canDownload ? `
                         <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-extrabold flex items-center gap-2">
                             <i class="fa-solid fa-ban text-rose-600"></i>
-                            <span>هذا الملخص للاطلاع داخل المنصة فقط — ممنوع النسخ أو الطباعة أو التحميل إلا بتصريح من الأدمن.</span>
+                            <span>هذا الملخص محمي ضد النسخ والطباعة والتصوير نهائياً — الاطلاع متاح داخل المنصة فقط.</span>
                         </div>
                     ` : ''}
                 </div>
             `;
             document.getElementById('modal-content-viewer').classList.remove('hidden');
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.attachStageWatermark('viewer-body', item.title);
+            }
         }
 
         function deleteCurriculumItem(id) {
@@ -4357,10 +4942,11 @@
 
         // --- Render & Manage PDFs Section ---
         function renderPdfsSection() {
+            const accessiblePdfs = state.pdfs.filter(p => canCurrentUserAccessItem(p.grade, p.subject));
             const badgeEl = document.getElementById('badge-pdfs-count');
-            if (badgeEl) badgeEl.textContent = state.pdfs.length;
+            if (badgeEl) badgeEl.textContent = accessiblePdfs.length;
 
-            const filteredPdfs = state.pdfs.filter(p => {
+            const filteredPdfs = accessiblePdfs.filter(p => {
                 const matchGrade = state.gradeFilter === 'all' || p.grade === state.gradeFilter;
                 const matchSubj = state.subjectFilter === 'all' || p.subject === state.subjectFilter;
                 return matchGrade && matchSubj;
@@ -4417,6 +5003,10 @@
         }
 
         function openPdfViewer(pdfId) {
+            if (window.PlatformSecurityShield && window.PlatformSecurityShield.isCurrentAccountLocked()) {
+                window.PlatformSecurityShield.sync(state);
+                return;
+            }
             if (!canCurrentUserPreviewContent()) {
                 showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك (الشهري أو السنوي) عبر InstaPay لمعاينة ملفات PDF.', 'amber');
                 openSubscriptionModal();
@@ -4425,9 +5015,20 @@
 
             const p = state.pdfs.find(x => x.id === pdfId);
             if (!p) return;
+            if (!canCurrentUserAccessItem(p.grade, p.subject)) {
+                showToast('عذراً، هذا الملف غير متاح لصفك الدراسي أو المادة المسجل بها!', 'rose');
+                return;
+            }
             const sMeta = SUBJECT_META[p.subject];
+            const isAdmin = window.PlatformSecurityShield
+                ? window.PlatformSecurityShield.isAdminExempt()
+                : (state.role === 'teacher' && state.isTeacherAuthenticated);
             const canDownload = canCurrentUserDownloadPdf();
-            const studentWatermark = `${state.currentUser?.cleanName || 'MISS NERMEEN'} | ${state.currentUser?.studentCode || 'ADMIN'}`;
+            const studentWatermark = `${state.currentUser?.cleanName || 'MISS NERMEEN'} | ${state.currentUser?.studentCode || 'GUEST'}`;
+
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.detachStageWatermark('protected-pdf-wrapper');
+            }
 
             document.getElementById('pdf-modal-badge').textContent = `${sMeta.name} • ${GRADE_META[p.grade]} • ${p.pages} صفحة`;
             document.getElementById('pdf-modal-title').textContent = p.title;
@@ -4439,50 +5040,65 @@
                 || (p.driveFileId ? `https://drive.google.com/uc?export=download&id=${p.driveFileId}` : (window.CloudSync && p.fileUrl ? window.CloudSync.getDriveDownloadUrl(p.fileUrl) : p.fileUrl));
 
             const pdfWatermarkBadge = `
-                <div class="pointer-events-none select-none absolute bottom-3 right-3 z-30 px-2.5 py-1 rounded-lg bg-slate-900/75 text-amber-300 font-mono text-[10px] font-bold shadow">
+                <div class="pointer-events-none select-none absolute bottom-3 right-3 z-30 px-2.5 py-1 rounded-lg bg-slate-900/80 text-amber-300 font-mono text-[10px] font-bold shadow">
                     <i class="fa-solid fa-shield-halved ml-1"></i>${studentWatermark}
                 </div>
             `;
 
-            // Cover BOTH top corners (RTL & LTR) over Google Drive iframe so Pop-out / Download button is completely unreachable without permission
-            const driveCornerShields = !canDownload ? `
-                <div class="absolute top-0 left-0 w-24 h-16 z-30 bg-transparent cursor-not-allowed" oncontextmenu="return false;" title="الاطلاع داخل المنصة فقط — التحميل مغلق بدون تصريح الأدمن"></div>
-                <div class="absolute top-0 right-0 w-24 h-16 z-30 bg-transparent cursor-not-allowed" oncontextmenu="return false;" title="الاطلاع داخل المنصة فقط — التحميل مغلق بدون تصريح الأدمن"></div>
+            // Cover full top bar over Drive / PDF iframe so Pop-out, Download & Print buttons are completely unreachable
+            const topBarShield = !isAdmin ? `
+                <div class="ip-iframe-shield absolute top-0 inset-x-0 h-16 z-30 bg-transparent cursor-not-allowed" oncontextmenu="return false;" title="محمي — ممنوع التحميل أو الطباعة أو الفتح خارج المنصة"></div>
             ` : '';
 
             let viewerFrameHtml = '';
+            const hasEmbedFrame = Boolean(drivePreview || p.fileUrl);
             if (drivePreview) {
                 viewerFrameHtml = `
-                    <div oncontextmenu="return false;" class="relative w-full h-[460px] rounded-xl overflow-hidden border border-slate-200 mt-2 bg-slate-100">
-                        ${driveCornerShields}
+                    <div id="protected-pdf-wrapper" oncontextmenu="return false;" class="ip-protected-stage relative w-full h-[460px] rounded-xl overflow-hidden border border-slate-200 mt-2 bg-slate-950 select-none">
+                        ${topBarShield}
                         ${pdfWatermarkBadge}
                         <iframe src="${drivePreview}" class="w-full h-full" allow="autoplay"></iframe>
                     </div>
                 `;
             } else if (p.fileUrl) {
                 viewerFrameHtml = `
-                    <div oncontextmenu="return false;" class="relative w-full h-[440px] rounded-xl overflow-hidden border border-slate-200 mt-2 bg-slate-100">
-                        ${!canDownload ? `<div class="absolute top-0 inset-x-0 h-12 z-30 bg-transparent cursor-not-allowed" title="التحميل غير مسموح"></div>` : ''}
+                    <div id="protected-pdf-wrapper" oncontextmenu="return false;" class="ip-protected-stage relative w-full h-[460px] rounded-xl overflow-hidden border border-slate-200 mt-2 bg-slate-950 select-none">
+                        ${topBarShield}
                         ${pdfWatermarkBadge}
                         <iframe src="${p.fileUrl}#toolbar=${canDownload ? '1' : '0'}&navpanes=0&scrollbar=1" class="w-full h-full"></iframe>
                     </div>
                 `;
             }
 
+            const protectedFsBar = hasEmbedFrame ? `
+                <div class="flex flex-wrap items-center justify-between gap-2 mt-2 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs">
+                    <span class="font-bold flex items-center gap-1.5">
+                        <i class="fa-solid fa-shield-halved text-amber-400"></i>
+                        <span>عرض محمي بالعلامة المائية المتحركة ومنع التصوير والطباعة</span>
+                    </span>
+                    <button type="button" onclick="window.PlatformSecurityShield && window.PlatformSecurityShield.toggleProtectedFullscreen('protected-pdf-wrapper')" class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-expand"></i>
+                        <span>ملء الشاشة المحمي</span>
+                    </button>
+                </div>
+            ` : '';
+
+            const outerGuardAttrs = !isAdmin ? 'oncontextmenu="return false;" oncopy="return false;" oncut="return false;" ondragstart="return false;"' : '';
             document.getElementById('pdf-modal-body').innerHTML = `
-                <div oncontextmenu="return false;" oncopy="return false;" oncut="return false;" ondragstart="return false;" class="protected-content select-none p-5 rounded-2xl bg-slate-900 text-white text-center space-y-4 border border-slate-800">
+                <div ${!hasEmbedFrame ? 'id="protected-pdf-wrapper"' : ''} ${outerGuardAttrs} class="${!hasEmbedFrame ? 'ip-protected-stage relative ' : ''}${!isAdmin ? 'protected-content select-none ' : ''}p-5 rounded-2xl bg-slate-900 text-white text-center space-y-4 border border-slate-800">
                     <div class="flex items-center justify-center gap-3">
                         <div class="w-12 h-12 rounded-2xl bg-rose-600/20 border-2 border-rose-500 flex items-center justify-center text-rose-400 text-xl">
                             <i class="fa-solid fa-file-pdf"></i>
                         </div>
                         <div class="text-right">
                             <h4 class="text-base sm:text-lg font-black">${p.title}</h4>
-                            <span class="text-[11px] text-slate-400 font-bold">اطلاع محمي داخل المنصة • كود الحساب: ${state.currentUser?.studentCode || 'ADMIN'}</span>
+                            <span class="text-[11px] text-slate-400 font-bold">اطلاع محمي داخل المنصة • كود الحساب: ${state.currentUser?.studentCode || 'GUEST'}</span>
                         </div>
                     </div>
                     <div class="p-4 rounded-xl bg-white text-slate-800 text-right text-xs sm:text-sm space-y-2 border-2 border-rose-500/40">
                         <p class="leading-relaxed">${p.desc}</p>
                         ${viewerFrameHtml}
+                        ${protectedFsBar}
                     </div>
                     <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
                         ${canDownload ? (
@@ -4498,16 +5114,37 @@
                         ) : `
                             <div class="px-4 py-2.5 rounded-xl bg-rose-950/90 border border-rose-500/40 text-rose-200 text-xs font-extrabold flex items-center gap-2">
                                 <i class="fa-solid fa-ban text-rose-400"></i>
-                                <span>ممنوع تحميل أو حفظ ملفات PDF بدون تصريح من الأدمن — الاطلاع متاح داخل المنصة فقط.</span>
+                                <span>ممنوع تحميل أو حفظ أو طباعة أو تصوير ملفات PDF نهائياً — الاطلاع متاح داخل المنصة فقط.</span>
                             </div>
                         `}
                     </div>
                 </div>
             `;
             document.getElementById('modal-pdf-viewer').classList.remove('hidden');
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.attachStageWatermark('protected-pdf-wrapper', p.title);
+            }
+        }
+
+        function closePdfViewerModal() {
+            const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+            if (fsEl && fsEl.id === 'protected-pdf-wrapper') {
+                if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+                else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+            }
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.detachStageWatermark('protected-pdf-wrapper');
+            }
+            const bodyEl = document.getElementById('pdf-modal-body');
+            if (bodyEl) bodyEl.innerHTML = '';
+            closeModal('modal-pdf-viewer');
         }
 
         function downloadGeneratedPdfSummary(pdfId) {
+            if (!canCurrentUserDownloadPdf()) {
+                showToast('ممنوع التحميل نهائياً — المحتوى محمي بحقوق الملكية الفكرية!', 'rose');
+                return;
+            }
             const p = state.pdfs.find(x => x.id === pdfId);
             if (!p) return;
             const textContent = `منصة MISS/ NERMEEN SAAD\nالعنوان: ${p.title}\nالصف: ${GRADE_META[p.grade]}\nالمادة: ${SUBJECT_META[p.subject].name}\nالوصف:\n${p.desc}\n`;
@@ -4614,10 +5251,11 @@
 
         // --- Render & Manage Explanation Videos ---
         function renderVideosSection() {
+            const accessibleVideos = state.videos.filter(v => canCurrentUserAccessItem(v.grade, v.subject));
             const badgeEl = document.getElementById('badge-videos-count');
-            if (badgeEl) badgeEl.textContent = state.videos.length;
+            if (badgeEl) badgeEl.textContent = accessibleVideos.length;
 
-            const filteredVideos = state.videos.filter(v => {
+            const filteredVideos = accessibleVideos.filter(v => {
                 const matchGrade = state.gradeFilter === 'all' || v.grade === state.gradeFilter;
                 const matchSubj = state.subjectFilter === 'all' || v.subject === state.subjectFilter;
                 return matchGrade && matchSubj;
@@ -4672,10 +5310,14 @@
         function getYouTubeEmbedUrl(url) {
             if (!url) return '';
             const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-            return ytMatch ? `https://www.youtube.com/embed/${ytMatch[1]}?rel=0&modestbranding=1` : '';
+            return ytMatch ? `https://www.youtube-nocookie.com/embed/${ytMatch[1]}?rel=0&modestbranding=1&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1` : '';
         }
 
         function openVideoPlayer(vidId) {
+            if (window.PlatformSecurityShield && window.PlatformSecurityShield.isCurrentAccountLocked()) {
+                window.PlatformSecurityShield.sync(state);
+                return;
+            }
             if (!canCurrentUserPreviewContent()) {
                 showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك (الشهري أو السنوي) عبر InstaPay لمشاهدة فيديوهات الشرح.', 'amber');
                 openSubscriptionModal();
@@ -4684,18 +5326,33 @@
 
             const v = state.videos.find(x => x.id === vidId);
             if (!v) return;
+            if (!canCurrentUserAccessItem(v.grade, v.subject)) {
+                showToast('عذراً، هذا المحتوى غير متاح لصفك الدراسي أو المادة المسجل بها!', 'rose');
+                return;
+            }
             const sMeta = SUBJECT_META[v.subject];
+            const isAdmin = window.PlatformSecurityShield
+                ? window.PlatformSecurityShield.isAdminExempt()
+                : (state.role === 'teacher' && state.isTeacherAuthenticated);
             const canDownloadVid = canCurrentUserDownloadVideo();
-            const studentWatermark = `${state.currentUser?.cleanName || 'MISS NERMEEN'} | ${state.currentUser?.studentCode || 'ADMIN'}`;
+            const studentWatermark = `${state.currentUser?.cleanName || 'MISS NERMEEN'} | ${state.currentUser?.studentCode || 'GUEST'}`;
+
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.detachStageWatermark('protected-video-wrapper');
+            }
 
             document.getElementById('video-modal-badge').textContent = `${sMeta.name} • ${GRADE_META[v.grade]} ${v.minutes ? `• ${v.minutes} دقيقة` : ''}`;
             document.getElementById('video-modal-title').textContent = v.title;
 
             const watermarkOverlay = `
-                <div class="pointer-events-none select-none absolute top-3 right-3 z-20 px-2.5 py-1 rounded-lg bg-black/50 text-white/80 font-mono text-[11px] font-bold">
+                <div class="pointer-events-none select-none absolute top-3 right-3 z-20 px-2.5 py-1 rounded-lg bg-black/65 text-white/90 font-mono text-[11px] font-bold">
                     <i class="fa-solid fa-shield-halved ml-1 text-amber-400"></i>${studentWatermark}
                 </div>
             `;
+
+            const html5GuardAttrs = !isAdmin
+                ? 'playsinline webkit-playsinline controlsList="nodownload noremoteplayback" disablePictureInPicture disableRemotePlayback x-webkit-airplay="deny" oncontextmenu="return false;"'
+                : 'playsinline webkit-playsinline';
 
             let playerHtml = '';
             const ytEmbed = getYouTubeEmbedUrl(v.url);
@@ -4705,13 +5362,12 @@
 
             if (drivePreview) {
                 playerHtml = `
-                    <div oncontextmenu="return false;" class="relative aspect-video rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-lg select-none">
+                    <div id="protected-video-wrapper" oncontextmenu="return false;" class="ip-protected-stage relative aspect-video rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-lg select-none">
                         ${watermarkOverlay}
-                        ${!canDownloadVid ? `
-                            <div class="absolute top-0 left-0 w-24 h-16 z-30 bg-transparent cursor-not-allowed" oncontextmenu="return false;" title="ممنوع التحميل بدون تصريح الأدمن"></div>
-                            <div class="absolute top-0 right-0 w-24 h-16 z-30 bg-transparent cursor-not-allowed" oncontextmenu="return false;" title="ممنوع التحميل بدون تصريح الأدمن"></div>
+                        ${!isAdmin ? `
+                            <div class="ip-iframe-shield absolute top-0 inset-x-0 h-14 z-30 bg-transparent cursor-not-allowed" oncontextmenu="return false;" title="محمي — ممنوع التحميل أو الفتح خارج المنصة"></div>
                         ` : ''}
-                        <iframe src="${drivePreview}" class="w-full h-full" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>
+                        <iframe src="${drivePreview}" class="w-full h-full" frameborder="0" allow="${isAdmin ? 'autoplay; fullscreen' : 'autoplay'}" ${isAdmin ? 'allowfullscreen' : ''}></iframe>
                     </div>
                     ${canDownloadVid && driveDownload ? `
                         <div class="flex items-center justify-between p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
@@ -4722,11 +5378,9 @@
                 `;
             } else if (v.videoFileUrl && !v.videoFileUrl.startsWith('blob:')) {
                 playerHtml = `
-                    <div oncontextmenu="return false;" class="relative rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-lg select-none">
+                    <div id="protected-video-wrapper" oncontextmenu="return false;" class="ip-protected-stage relative rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-lg select-none">
                         ${watermarkOverlay}
-                        <video id="active-html5-video" controls autoplay
-                            ${!canDownloadVid ? 'controlsList="nodownload noremoteplayback" disablePictureInPicture oncontextmenu="return false;"' : ''}
-                            class="w-full max-h-[430px] mx-auto bg-black">
+                        <video id="active-html5-video" controls autoplay ${html5GuardAttrs} class="w-full max-h-[430px] mx-auto bg-black">
                             <source src="${v.videoFileUrl}">
                         </video>
                     </div>
@@ -4739,36 +5393,36 @@
                 `;
             } else if (v.videoFileUrl && v.videoFileUrl.startsWith('blob:')) {
                 playerHtml = `
-                    <div oncontextmenu="return false;" class="relative rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-lg select-none">
+                    <div id="protected-video-wrapper" oncontextmenu="return false;" class="ip-protected-stage relative rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-lg select-none">
                         ${watermarkOverlay}
-                        <video id="active-html5-video" controls autoplay
-                            ${!canDownloadVid ? 'controlsList="nodownload noremoteplayback" disablePictureInPicture oncontextmenu="return false;"' : ''}
-                            class="w-full max-h-[430px] mx-auto bg-black">
+                        <video id="active-html5-video" controls autoplay ${html5GuardAttrs} class="w-full max-h-[430px] mx-auto bg-black">
                             <source src="${v.videoFileUrl}">
                         </video>
                     </div>
                 `;
             } else if (ytEmbed) {
                 playerHtml = `
-                    <div oncontextmenu="return false;" class="relative aspect-video rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-lg select-none">
+                    <div id="protected-video-wrapper" oncontextmenu="return false;" class="ip-protected-stage relative aspect-video rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-lg select-none">
                         ${watermarkOverlay}
-                        <iframe src="${ytEmbed}" class="w-full h-full" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                        ${!isAdmin ? `
+                            <div class="ip-iframe-shield absolute top-0 inset-x-0 h-14 z-30 bg-transparent cursor-not-allowed" oncontextmenu="return false;" title="محمي — ممنوع المشاركة أو النسخ"></div>
+                            <div class="ip-iframe-shield absolute bottom-0 right-0 w-36 h-12 z-30 bg-transparent cursor-not-allowed" oncontextmenu="return false;" title="محمي — ممنوع الفتح خارج المنصة"></div>
+                        ` : ''}
+                        <iframe src="${ytEmbed}" class="w-full h-full" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope" ${isAdmin ? 'allowfullscreen' : ''}></iframe>
                     </div>
                 `;
             } else if (v.url) {
                 playerHtml = `
-                    <div oncontextmenu="return false;" class="relative rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-lg select-none">
+                    <div id="protected-video-wrapper" oncontextmenu="return false;" class="ip-protected-stage relative rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-lg select-none">
                         ${watermarkOverlay}
-                        <video id="active-html5-video" controls
-                            ${!canDownloadVid ? 'controlsList="nodownload noremoteplayback" disablePictureInPicture oncontextmenu="return false;"' : ''}
-                            class="w-full max-h-[430px] mx-auto bg-black">
+                        <video id="active-html5-video" controls ${html5GuardAttrs} class="w-full max-h-[430px] mx-auto bg-black">
                             <source src="${v.url}">
                         </video>
                     </div>
                 `;
             } else {
                 playerHtml = `
-                    <div oncontextmenu="return false;" class="relative aspect-video rounded-2xl bg-slate-950 text-white flex flex-col items-center justify-center p-6 text-center overflow-hidden border border-slate-800 shadow-inner select-none">
+                    <div id="protected-video-wrapper" oncontextmenu="return false;" class="ip-protected-stage relative aspect-video rounded-2xl bg-slate-950 text-white flex flex-col items-center justify-center p-6 text-center overflow-hidden border border-slate-800 shadow-inner select-none">
                         ${watermarkOverlay}
                         <div class="w-20 h-20 rounded-full bg-indigo-600/30 border-2 border-indigo-400 flex items-center justify-center text-indigo-300 text-3xl mb-3">
                             <i class="fa-solid fa-chalkboard-user"></i>
@@ -4779,15 +5433,29 @@
                 `;
             }
 
+            const protectedFsControl = `
+                <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900 text-slate-200 text-xs border border-slate-800">
+                    <span class="font-bold flex items-center gap-1.5">
+                        <i class="fa-solid fa-shield-halved text-amber-400"></i>
+                        <span>مشغل محمي بالعلامة المائية المتحركة ومنع التصوير والتسجيل</span>
+                    </span>
+                    <button type="button" onclick="window.PlatformSecurityShield && window.PlatformSecurityShield.toggleProtectedFullscreen('protected-video-wrapper')" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-expand"></i>
+                        <span>ملء الشاشة المحمي</span>
+                    </button>
+                </div>
+            `;
+
             const protectionNotice = !canDownloadVid
                 ? `<div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-extrabold flex items-center gap-2">
                        <i class="fa-solid fa-shield-halved text-rose-600"></i>
-                       <span>هذا الفيديو محمي ضد التحميل نهائياً؛ لا يمكن تحميله إلا للحسابات التي يمنحها الأدمن صلاحية التحميل.</span>
+                       <span>هذا الفيديو محمي نهائياً ضد التحميل ولقطات الشاشة وتسجيل الشاشة والـ PiP؛ وأي محاولة مخالفة تُسجل تلقائياً بكود الطالب.</span>
                    </div>`
                 : '';
 
             document.getElementById('video-modal-body').innerHTML = `
                 ${playerHtml}
+                ${protectedFsControl}
                 ${protectionNotice}
                 <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                     <h5 class="text-xs font-extrabold text-indigo-900">ملخص وأهم محاور الفيديو:</h5>
@@ -4795,11 +5463,24 @@
                 </div>
             `;
             document.getElementById('modal-video-player').classList.remove('hidden');
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.attachStageWatermark('protected-video-wrapper', v.title);
+            }
         }
 
         function closeVideoPlayerModal() {
             const vid = document.getElementById('active-html5-video');
             if (vid) vid.pause();
+            const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+            if (fsEl && fsEl.id === 'protected-video-wrapper') {
+                if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+                else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+            }
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.detachStageWatermark('protected-video-wrapper');
+            }
+            const bodyEl = document.getElementById('video-modal-body');
+            if (bodyEl) bodyEl.innerHTML = '';
             closeModal('modal-video-player');
         }
 
@@ -4915,18 +5596,26 @@
 
         // --- Render Alerts Section ---
         function renderAlertsSection() {
+            const accessibleAlerts = state.alerts.filter(al => al.grade === 'all' || canCurrentUserAccessItem(al.grade, 'all'));
             const badgeEl = document.getElementById('badge-alerts-count');
-            if (badgeEl) badgeEl.textContent = state.alerts.length;
+            if (badgeEl) badgeEl.textContent = accessibleAlerts.length;
 
             const tickerText = document.getElementById('latest-alert-ticker-text');
-            if (tickerText && state.alerts.length > 0) {
-                tickerText.textContent = `${state.alerts[0].title} — ${state.alerts[0].body}`;
+            if (tickerText) {
+                tickerText.textContent = accessibleAlerts.length > 0
+                    ? `${accessibleAlerts[0].title} — ${accessibleAlerts[0].body}`
+                    : 'لا توجد تنبيهات جديدة لصفك الدراسي حالياً.';
             }
 
             const listEl = document.getElementById('alerts-list');
             if (!listEl) return;
 
-            listEl.innerHTML = state.alerts.map(al => {
+            if (accessibleAlerts.length === 0) {
+                listEl.innerHTML = `<div class="bg-white/95 rounded-2xl p-8 text-center border border-slate-200 font-bold text-slate-600">لا توجد تنبيهات خاصة بصفك الدراسي حالياً.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = accessibleAlerts.map(al => {
                 const gradeLabel = al.grade === 'all' ? 'جميع الصفوف الثانوية' : GRADE_META[al.grade];
                 return `
                     <div class="bg-white/95 backdrop-blur-sm rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -4980,13 +5669,15 @@
 
         // --- Render Exams & Interactive Quiz ---
         function renderExams() {
-            const filteredExams = state.exams.filter(ex => {
+            const accessibleExams = state.exams.filter(ex => canCurrentUserAccessItem(ex.grade, ex.subject));
+            const badgeEl = document.getElementById('badge-exams-count');
+            if (badgeEl) badgeEl.textContent = accessibleExams.length;
+
+            const filteredExams = accessibleExams.filter(ex => {
                 const matchGrade = state.gradeFilter === 'all' || ex.grade === state.gradeFilter;
                 const matchSubj = state.subjectFilter === 'all' || ex.subject === state.subjectFilter;
                 return matchGrade && matchSubj;
             });
-
-            document.getElementById('badge-exams-count').textContent = state.exams.length;
 
             const attemptsBox = document.getElementById('student-attempts-box');
             const attemptsList = document.getElementById('student-attempts-list');
@@ -5010,8 +5701,52 @@
                 return;
             }
 
+            const canPreview = canCurrentUserPreviewContent();
+
             grid.innerHTML = filteredExams.map(ex => {
                 const sMeta = SUBJECT_META[ex.subject];
+                const isPdfExam = ex.examFormat === 'pdf';
+
+                if (isPdfExam) {
+                    const isDriveBacked = Boolean(ex.driveFileId || (window.CloudSync && window.CloudSync.extractGoogleDriveFileId(ex.pdfUrl)));
+                    return `
+                        <div class="bg-white/95 backdrop-blur-sm rounded-2xl shadow-sm hover:shadow-md border border-rose-200/80 p-5 flex flex-col justify-between transition">
+                            <div>
+                                <div class="flex items-center justify-between gap-2 mb-3">
+                                    <span class="px-2.5 py-1 rounded-lg border text-[11px] font-bold ${sMeta.badgeBg}">
+                                        <i class="fa-solid ${sMeta.icon} ml-1"></i>${sMeta.name}
+                                    </span>
+                                    <span class="text-xs font-extrabold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-lg">
+                                        <i class="fa-solid fa-file-pdf ml-1"></i>امتحان PDF • ${ex.pages || 4} صفحة
+                                    </span>
+                                </div>
+                                <div class="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-400 mb-1">
+                                    <span>${GRADE_META[ex.grade]}</span>
+                                    ${isDriveBacked ? `<span class="text-emerald-600"><i class="fa-brands fa-google-drive ml-0.5"></i>Drive</span>` : ''}
+                                </div>
+                                <h4 class="text-base sm:text-lg font-extrabold text-slate-900 mb-2">${ex.title}</h4>
+                                ${ex.desc ? `<p class="text-xs text-slate-600 leading-relaxed mb-3">${ex.desc}</p>` : ''}
+                                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-rose-800 bg-rose-50/70 p-3 rounded-xl border border-rose-100 mb-4 font-bold">
+                                    <span><i class="fa-regular fa-clock ml-1"></i>المدة المقترحة: ${ex.duration || 30} دقيقة</span>
+                                    <span><i class="fa-solid fa-shield-halved ml-1"></i>محمي داخل المنصة (بدون تحميل)</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="openPdfExamViewer('${ex.id}')" class="flex-1 py-2.5 px-4 rounded-xl ${canPreview ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-slate-800 hover:bg-slate-900 text-amber-300'} font-extrabold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid ${canPreview ? 'fa-file-pdf' : 'fa-lock'}"></i>
+                                    <span>${canPreview ? 'فتح امتحان الـ PDF المحمي' : 'تفعيل الاشتراك لفتح الامتحان'}</span>
+                                </button>
+                                ${state.role === 'teacher' ? `<button type="button" onclick="deleteExamItem('${ex.id}')" title="حذف الامتحان نهائياً" class="py-2.5 px-3 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-xs transition flex items-center gap-1"><i class="fa-solid fa-trash-can"></i><span>حذف</span></button>` : ''}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                const qs = Array.isArray(ex.questions) ? ex.questions : [];
+                const mcqCount = qs.filter(q => !q.type || q.type === 'mcq').length;
+                const tfCount = qs.filter(q => q.type === 'tf').length;
+                const fillCount = qs.filter(q => q.type === 'fill').length;
+
                 return `
                     <div class="bg-white/95 backdrop-blur-sm rounded-2xl shadow-sm hover:shadow-md border border-slate-200 p-5 flex flex-col justify-between transition">
                         <div>
@@ -5024,10 +5759,15 @@
                                 </span>
                             </div>
                             <div class="text-[11px] font-bold text-slate-400 mb-1">${GRADE_META[ex.grade]}</div>
-                            <h4 class="text-base sm:text-lg font-extrabold text-slate-900 mb-3">${ex.title}</h4>
+                            <h4 class="text-base sm:text-lg font-extrabold text-slate-900 mb-2">${ex.title}</h4>
+                            <div class="flex flex-wrap gap-1.5 mb-3">
+                                ${mcqCount > 0 ? `<span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-extrabold">${mcqCount} اختياري</span>` : ''}
+                                ${tfCount > 0 ? `<span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold">${tfCount} صح وخطأ</span>` : ''}
+                                ${fillCount > 0 ? `<span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-extrabold">${fillCount} أكمل</span>` : ''}
+                            </div>
                             <div class="flex items-center gap-4 text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-100 mb-4">
-                                <div>عدد الأسئلة: <strong>${ex.questions.length}</strong></div>
-                                <div>رصد فوري لولي الأمر</div>
+                                <div>عدد الأسئلة: <strong>${qs.length}</strong></div>
+                                <div>تصحيح ورصد فوري</div>
                             </div>
                         </div>
                         <div class="flex items-center gap-2">
@@ -5046,13 +5786,147 @@
             const target = state.exams.find(e => e.id === id);
             if (!target) return;
             if (!confirm(`هل تريد حذف الامتحان "${target.title}" نهائياً من جميع الأجهزة؟`)) return;
+            if (target.driveFileId && window.CloudSync) {
+                window.CloudSync.deleteDriveFileIfAny(target.driveFileId);
+            }
             state.exams = state.exams.filter(e => e.id !== id);
             renderExams();
             persistAdminState('حذف امتحان...');
             showToast('تم حذف الامتحان ومزامنة الحذف على جميع الأجهزة بنجاح!', 'amber');
         }
 
+        function openPdfExamViewer(examId) {
+            if (window.PlatformSecurityShield && window.PlatformSecurityShield.isCurrentAccountLocked()) {
+                window.PlatformSecurityShield.sync(state);
+                return;
+            }
+            if (!canCurrentUserPreviewContent()) {
+                showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك (الشهري أو السنوي) عبر InstaPay لفتح الامتحانات.', 'amber');
+                openSubscriptionModal();
+                return;
+            }
+            const ex = state.exams.find(e => e.id === examId);
+            if (!ex) return;
+            if (!canCurrentUserAccessItem(ex.grade, ex.subject)) {
+                showToast('عذراً، هذا الامتحان غير متاح لصفك الدراسي أو المادة المسجل بها!', 'rose');
+                return;
+            }
+            if (ex.examFormat !== 'pdf') {
+                startQuiz(examId);
+                return;
+            }
+
+            const sMeta = SUBJECT_META[ex.subject];
+            const isAdmin = window.PlatformSecurityShield
+                ? window.PlatformSecurityShield.isAdminExempt()
+                : (state.role === 'teacher' && state.isTeacherAuthenticated);
+            const studentWatermark = `${state.currentUser?.cleanName || 'MISS NERMEEN'} | ${state.currentUser?.studentCode || 'GUEST'}`;
+
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.detachStageWatermark('protected-pdf-wrapper');
+            }
+
+            document.getElementById('pdf-modal-badge').textContent = `${sMeta.name} • ${GRADE_META[ex.grade]} • امتحان PDF • ${ex.pages || 4} صفحة • ${ex.duration || 30} دقيقة`;
+            document.getElementById('pdf-modal-title').textContent = ex.title;
+
+            const rawUrl = ex.pdfUrl || '';
+            const drivePreview = ex.driveFileId
+                ? `https://drive.google.com/file/d/${ex.driveFileId}/preview`
+                : (window.CloudSync ? window.CloudSync.getDrivePreviewUrl(rawUrl) : '');
+            const driveDownload = ex.downloadUrl
+                || (ex.driveFileId ? `https://drive.google.com/uc?export=download&id=${ex.driveFileId}` : (window.CloudSync && rawUrl ? window.CloudSync.getDriveDownloadUrl(rawUrl) : rawUrl));
+
+            const pdfWatermarkBadge = `
+                <div class="pointer-events-none select-none absolute bottom-3 right-3 z-30 px-2.5 py-1 rounded-lg bg-slate-900/80 text-amber-300 font-mono text-[10px] font-bold shadow">
+                    <i class="fa-solid fa-shield-halved ml-1"></i>${studentWatermark}
+                </div>
+            `;
+
+            const topBarShield = !isAdmin ? `
+                <div class="ip-iframe-shield absolute top-0 inset-x-0 h-16 z-30 bg-transparent cursor-not-allowed" oncontextmenu="return false;" title="محمي — ممنوع التحميل أو الطباعة أو الفتح خارج المنصة"></div>
+            ` : '';
+
+            let viewerFrameHtml = '';
+            const hasEmbedFrame = Boolean(drivePreview || rawUrl);
+            if (drivePreview) {
+                viewerFrameHtml = `
+                    <div id="protected-pdf-wrapper" oncontextmenu="return false;" class="ip-protected-stage relative w-full h-[460px] rounded-xl overflow-hidden border border-slate-200 mt-2 bg-slate-950 select-none">
+                        ${topBarShield}
+                        ${pdfWatermarkBadge}
+                        <iframe src="${drivePreview}" class="w-full h-full" allow="autoplay"${isAdmin ? ' allowfullscreen' : ''}></iframe>
+                    </div>
+                `;
+            } else if (rawUrl) {
+                viewerFrameHtml = `
+                    <div id="protected-pdf-wrapper" oncontextmenu="return false;" class="ip-protected-stage relative w-full h-[460px] rounded-xl overflow-hidden border border-slate-200 mt-2 bg-slate-950 select-none">
+                        ${topBarShield}
+                        ${pdfWatermarkBadge}
+                        <iframe src="${rawUrl}#toolbar=${isAdmin ? '1' : '0'}&navpanes=0&scrollbar=1" class="w-full h-full"${isAdmin ? ' allowfullscreen' : ''}></iframe>
+                    </div>
+                `;
+            } else {
+                viewerFrameHtml = `
+                    <div id="protected-pdf-wrapper" class="ip-protected-stage relative p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold mt-2">
+                        لم يتم إرفاق رابط أو ملف PDF صالح لهذا الامتحان بعد.
+                    </div>
+                `;
+            }
+
+            const protectedFsBar = hasEmbedFrame ? `
+                <div class="flex flex-wrap items-center justify-between gap-2 mt-2 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs">
+                    <span class="font-bold flex items-center gap-1.5">
+                        <i class="fa-solid fa-shield-halved text-amber-400"></i>
+                        <span>امتحان PDF محمي بالعلامة المائية المتحركة ومنع التصوير والطباعة</span>
+                    </span>
+                    <button type="button" onclick="window.PlatformSecurityShield && window.PlatformSecurityShield.toggleProtectedFullscreen('protected-pdf-wrapper')" class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-expand"></i>
+                        <span>ملء الشاشة المحمي</span>
+                    </button>
+                </div>
+            ` : '';
+
+            const outerGuardAttrs = !isAdmin ? 'oncontextmenu="return false;" oncopy="return false;" oncut="return false;" ondragstart="return false;"' : '';
+            document.getElementById('pdf-modal-body').innerHTML = `
+                <div ${outerGuardAttrs} class="${!isAdmin ? 'protected-content select-none ' : ''}p-5 rounded-2xl bg-slate-900 text-white text-center space-y-4 border border-slate-800">
+                    <div class="flex items-center justify-center gap-3">
+                        <div class="w-12 h-12 rounded-2xl bg-rose-600/20 border-2 border-rose-500 flex items-center justify-center text-rose-400 text-xl">
+                            <i class="fa-solid fa-file-pdf"></i>
+                        </div>
+                        <div class="text-right">
+                            <h4 class="text-base sm:text-lg font-black">${ex.title}</h4>
+                            <span class="text-[11px] text-slate-400 font-bold">ورقة امتحان محمية داخل المنصة • كود الحساب: ${state.currentUser?.studentCode || 'GUEST'}</span>
+                        </div>
+                    </div>
+                    <div class="p-4 rounded-xl bg-white text-slate-800 text-right text-xs sm:text-sm space-y-2 border-2 border-rose-500/40">
+                        <p class="leading-relaxed font-semibold">${ex.desc || 'اقرأ أسئلة الامتحان جيداً، جميع الصفحات محمية ضد النسخ والتصوير والطباعة.'}</p>
+                        ${viewerFrameHtml}
+                        ${protectedFsBar}
+                    </div>
+                    <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+                        ${isAdmin && driveDownload ? `
+                            <a href="${driveDownload}" target="_blank" rel="noopener" download="${ex.title}.pdf" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow-lg transition flex items-center gap-2">
+                                <i class="fa-solid fa-file-arrow-down"></i><span>تحميل ملف الامتحان (صلاحية الأدمن فقط)</span>
+                            </a>
+                        ` : `
+                            <div class="px-4 py-2.5 rounded-xl bg-rose-950/90 border border-rose-500/40 text-rose-200 text-xs font-extrabold flex items-center gap-2">
+                                <i class="fa-solid fa-ban text-rose-400"></i>
+                                <span>ممنوع تحميل أو حفظ أو طباعة أو تصوير ورقة الامتحان نهائياً — العرض للطلاب داخل المنصة فقط.</span>
+                            </div>
+                        `}
+                    </div>
+                </div>
+            `;
+            document.getElementById('modal-pdf-viewer').classList.remove('hidden');
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.attachStageWatermark('protected-pdf-wrapper', ex.title);
+            }
+        }
+
         function startQuiz(examId) {
+            if (window.PlatformSecurityShield && window.PlatformSecurityShield.isCurrentAccountLocked()) {
+                window.PlatformSecurityShield.sync(state);
+                return;
+            }
             if (!canCurrentUserPreviewContent()) {
                 showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك (الشهري أو السنوي) عبر InstaPay لأداء الامتحانات.', 'amber');
                 openSubscriptionModal();
@@ -5060,7 +5934,16 @@
             }
             const exam = state.exams.find(e => e.id === examId);
             if (!exam) return;
-            state.activeQuiz = { exam, answers: {}, timeLeft: exam.duration * 60, submitted: false };
+            if (!canCurrentUserAccessItem(exam.grade, exam.subject)) {
+                showToast('عذراً، هذا الامتحان غير متاح لصفك الدراسي أو المادة المسجل بها!', 'rose');
+                return;
+            }
+            if (exam.examFormat === 'pdf') {
+                openPdfExamViewer(examId);
+                return;
+            }
+
+            state.activeQuiz = { exam, answers: {}, timeLeft: (exam.duration || 15) * 60, submitted: false };
 
             const sMeta = SUBJECT_META[exam.subject];
             document.getElementById('quiz-subject-badge').textContent = `${sMeta.name} • ${GRADE_META[exam.grade]}`;
@@ -5087,51 +5970,156 @@
             document.getElementById('quiz-timer').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
         }
 
+        function normalizeFillAnswer(str) {
+            return String(str || '')
+                .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+                .replace(/[أإآٱ]/g, 'ا')
+                .replace(/ى/g, 'ي')
+                .replace(/ة/g, 'ه')
+                .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660))
+                .replace(/\s+/g, ' ')
+                .trim()
+                .toLowerCase();
+        }
+
+        function isQuizQuestionAnswered(qObj, ans) {
+            const qType = (qObj && qObj.type) ? qObj.type : 'mcq';
+            if (qType === 'fill') {
+                return typeof ans === 'string' && ans.trim().length > 0;
+            }
+            return typeof ans === 'number' && !Number.isNaN(ans);
+        }
+
+        function updateQuizProgressText() {
+            if (!state.activeQuiz) return;
+            const { exam, answers } = state.activeQuiz;
+            const qs = Array.isArray(exam.questions) ? exam.questions : [];
+            const answeredCount = qs.reduce((acc, qObj, idx) => acc + (isQuizQuestionAnswered(qObj, answers[idx]) ? 1 : 0), 0);
+            const progEl = document.getElementById('quiz-progress-text');
+            if (progEl) {
+                progEl.textContent = `تمت الإجابة على ${answeredCount} من ${qs.length} أسئلة`;
+            }
+        }
+
         function selectQuizAnswer(qIdx, optIdx) {
             if (!state.activeQuiz || state.activeQuiz.submitted) return;
             state.activeQuiz.answers[qIdx] = optIdx;
             renderQuizQuestions();
         }
 
+        function setQuizTextAnswer(qIdx, val) {
+            if (!state.activeQuiz || state.activeQuiz.submitted) return;
+            state.activeQuiz.answers[qIdx] = String(val || '');
+            updateQuizProgressText();
+        }
+
         function renderQuizQuestions() {
             const { exam, answers } = state.activeQuiz;
-            const canDownload = canCurrentUserDownloadPdf();
-            const studentWatermark = `${state.currentUser?.cleanName || 'MISS NERMEEN'} | ${state.currentUser?.studentCode || 'ADMIN'}`;
-            document.getElementById('quiz-progress-text').textContent = `تمت الإجابة على ${Object.keys(answers).length} من ${exam.questions.length} أسئلة`;
+            const isAdmin = window.PlatformSecurityShield
+                ? window.PlatformSecurityShield.isAdminExempt()
+                : (state.role === 'teacher' && state.isTeacherAuthenticated);
+            const studentWatermark = `${state.currentUser?.cleanName || 'MISS NERMEEN'} | ${state.currentUser?.studentCode || 'GUEST'}`;
+            updateQuizProgressText();
 
-            const guardAttrs = !canDownload ? 'oncontextmenu="return false;" oncopy="return false;" oncut="return false;" ondragstart="return false;"' : '';
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.detachStageWatermark('quiz-body-container');
+            }
+
+            const guardAttrs = !isAdmin ? 'oncontextmenu="return false;" oncopy="return false;" oncut="return false;" ondragstart="return false;"' : '';
             document.getElementById('quiz-body-container').innerHTML = `
-                <div ${guardAttrs} class="${!canDownload ? 'protected-content select-none' : ''} space-y-4">
+                <div ${guardAttrs} class="${!isAdmin ? 'protected-content select-none' : ''} space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900 text-white text-[11px] font-bold">
-                        <span><i class="fa-solid fa-shield-halved text-amber-400 ml-1"></i>امتحان محمي داخل المنصة — ممنوع النسخ أو الطباعة أو التحميل</span>
+                        <span><i class="fa-solid fa-shield-halved text-amber-400 ml-1"></i>امتحان محمي داخل المنصة — ممنوع التصوير أو النسخ أو الطباعة</span>
                         <span class="font-mono text-amber-300">${studentWatermark}</span>
                     </div>
-                    ${exam.questions.map((qObj, qIdx) => `
-                        <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                            <div class="flex items-start gap-3">
-                                <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">${qIdx + 1}</span>
-                                <h4 class="font-extrabold text-slate-900 text-sm sm:text-base">${qObj.q}</h4>
+                    ${exam.questions.map((qObj, qIdx) => {
+                        const qType = qObj.type || 'mcq';
+                        const typeBadge = qType === 'tf'
+                            ? `<span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold shrink-0">صح أم خطأ</span>`
+                            : qType === 'fill'
+                            ? `<span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-extrabold shrink-0">أكمل العبارة</span>`
+                            : `<span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-extrabold shrink-0">اختياري</span>`;
+
+                        let answerBlockHtml = '';
+                        if (qType === 'fill') {
+                            answerBlockHtml = `
+                                <div class="pr-10 space-y-1.5">
+                                    <label for="quiz-fill-input-${qIdx}" class="block text-xs font-bold text-slate-600">اكتب إجابتك في الفراغ التالي:</label>
+                                    <input type="text"
+                                        id="quiz-fill-input-${qIdx}"
+                                        value="${escapeSecurityHtml(answers[qIdx] || '')}"
+                                        oninput="setQuizTextAnswer(${qIdx}, this.value)"
+                                        autocomplete="off"
+                                        placeholder="اكتب الإجابة النصية أو العلمية هنا..."
+                                        style="user-select: text; -webkit-user-select: text;"
+                                        class="select-text w-full p-3 rounded-xl bg-white border-2 border-amber-300 focus:border-indigo-500 outline-none text-xs sm:text-sm font-bold text-slate-900 shadow-sm">
+                                </div>
+                            `;
+                        } else if (qType === 'tf') {
+                            const tfOpts = (Array.isArray(qObj.options) && qObj.options.length >= 2)
+                                ? qObj.options.slice(0, 2)
+                                : ['صح (العبارة صحيحة)', 'خطأ (العبارة خاطئة)'];
+                            answerBlockHtml = `
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pr-10">
+                                    ${tfOpts.map((opt, optIdx) => {
+                                        const isSelected = answers[qIdx] === optIdx;
+                                        const selectedStyle = optIdx === 0
+                                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                                            : 'bg-rose-600 text-white border-rose-600 shadow-sm';
+                                        const iconChar = optIdx === 0 ? '✓' : '✕';
+                                        return `
+                                            <button type="button" onclick="selectQuizAnswer(${qIdx}, ${optIdx})"
+                                                class="text-right p-3 rounded-xl border text-xs sm:text-sm font-extrabold transition flex items-center gap-2.5 ${
+                                                    isSelected ? selectedStyle : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-400'
+                                                }">
+                                                <span class="w-6 h-6 rounded-full border flex items-center justify-center text-xs font-black ${
+                                                    isSelected ? 'border-white bg-white text-slate-900' : 'border-slate-300 text-slate-500'
+                                                }">${iconChar}</span>
+                                                <span>${opt}</span>
+                                            </button>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            `;
+                        } else {
+                            answerBlockHtml = `
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pr-10">
+                                    ${(qObj.options || []).map((opt, optIdx) => {
+                                        const isSelected = answers[qIdx] === optIdx;
+                                        return `
+                                            <button type="button" onclick="selectQuizAnswer(${qIdx}, ${optIdx})"
+                                                class="text-right p-3 rounded-xl border text-xs sm:text-sm font-bold transition flex items-center gap-2.5 ${
+                                                    isSelected ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-400'
+                                                }">
+                                                <span class="w-5 h-5 rounded-full border flex items-center justify-center text-[10px] ${
+                                                    isSelected ? 'border-white bg-white text-indigo-700' : 'border-slate-300'
+                                                }">${['أ', 'ب', 'ج', 'د'][optIdx]}</span>
+                                                <span>${opt}</span>
+                                            </button>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            `;
+                        }
+
+                        return `
+                            <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div class="flex items-start gap-3">
+                                        <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">${qIdx + 1}</span>
+                                        <h4 class="font-extrabold text-slate-900 text-sm sm:text-base">${qObj.q}</h4>
+                                    </div>
+                                    ${typeBadge}
+                                </div>
+                                ${answerBlockHtml}
                             </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pr-10">
-                                ${qObj.options.map((opt, optIdx) => {
-                                    const isSelected = answers[qIdx] === optIdx;
-                                    return `
-                                        <button type="button" onclick="selectQuizAnswer(${qIdx}, ${optIdx})"
-                                            class="text-right p-3 rounded-xl border text-xs sm:text-sm font-bold transition flex items-center gap-2.5 ${
-                                                isSelected ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-400'
-                                            }">
-                                            <span class="w-5 h-5 rounded-full border flex items-center justify-center text-[10px] ${
-                                                isSelected ? 'border-white bg-white text-indigo-700' : 'border-slate-300'
-                                            }">${['أ', 'ب', 'ج', 'د'][optIdx]}</span>
-                                            <span>${opt}</span>
-                                        </button>
-                                    `;
-                                }).join('')}
-                            </div>
-                        </div>
-                    `).join('')}
+                        `;
+                    }).join('')}
                 </div>
             `;
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.attachStageWatermark('quiz-body-container', exam.title);
+            }
         }
 
         function submitActiveQuiz() {
@@ -5141,8 +6129,20 @@
 
             const { exam, answers } = state.activeQuiz;
             let score = 0;
-            exam.questions.forEach((q, idx) => { if (answers[idx] === q.correct) score++; });
-            const total = exam.questions.length;
+            exam.questions.forEach((q, idx) => {
+                const qType = q.type || 'mcq';
+                if (qType === 'fill') {
+                    const userNorm = normalizeFillAnswer(answers[idx]);
+                    const acceptedList = (Array.isArray(q.acceptedAnswers)
+                        ? q.acceptedAnswers
+                        : String(q.correctText || '').split('|')
+                    ).map(normalizeFillAnswer).filter(Boolean);
+                    if (userNorm && acceptedList.includes(userNorm)) score++;
+                } else {
+                    if (answers[idx] === q.correct) score++;
+                }
+            });
+            const total = exam.questions.length || 1;
             const percent = Math.round((score / total) * 100);
 
             state.studentAttempts.unshift({ title: exam.title, score, total, percent });
@@ -5182,10 +6182,15 @@
             document.getElementById('quiz-progress-text').textContent = `النتيجة النهائية: ${score} من ${total} (${percent}%)`;
 
             const badgeColor = percent >= 85 ? 'bg-emerald-600' : percent >= 60 ? 'bg-amber-500' : 'bg-rose-600';
-            const canDownload = canCurrentUserDownloadPdf();
-            const guardAttrs = !canDownload ? 'oncontextmenu="return false;" oncopy="return false;" oncut="return false;" ondragstart="return false;"' : '';
+            const isAdmin = window.PlatformSecurityShield
+                ? window.PlatformSecurityShield.isAdminExempt()
+                : (state.role === 'teacher' && state.isTeacherAuthenticated);
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.detachStageWatermark('quiz-body-container');
+            }
+            const guardAttrs = !isAdmin ? 'oncontextmenu="return false;" oncopy="return false;" oncut="return false;" ondragstart="return false;"' : '';
             document.getElementById('quiz-body-container').innerHTML = `
-                <div ${guardAttrs} class="${!canDownload ? 'protected-content select-none' : ''} space-y-4">
+                <div ${guardAttrs} class="${!isAdmin ? 'protected-content select-none' : ''} space-y-4">
                     <div class="p-6 rounded-2xl ${badgeColor} text-white text-center shadow-lg">
                         <div class="text-3xl sm:text-4xl font-black mb-1">${percent}%</div>
                         <div class="text-base font-extrabold">حصلت على ${score} من ${total} درجات</div>
@@ -5193,8 +6198,29 @@
                     </div>
                     <div class="space-y-4">
                         ${exam.questions.map((q, idx) => {
+                            const qType = q.type || 'mcq';
                             const userAns = answers[idx];
-                            const isCorrect = userAns === q.correct;
+                            let isCorrect = false;
+                            let userAnsText = 'لم تُجب';
+                            let correctAnsText = '';
+                            if (qType === 'fill') {
+                                const userNorm = normalizeFillAnswer(userAns);
+                                const acceptedList = (Array.isArray(q.acceptedAnswers)
+                                    ? q.acceptedAnswers
+                                    : String(q.correctText || '').split('|')
+                                ).map(normalizeFillAnswer).filter(Boolean);
+                                isCorrect = Boolean(userNorm) && acceptedList.includes(userNorm);
+                                userAnsText = (typeof userAns === 'string' && userAns.trim()) ? escapeSecurityHtml(userAns.trim()) : 'لم تُجب';
+                                correctAnsText = escapeSecurityHtml(q.correctText || (Array.isArray(q.acceptedAnswers) ? q.acceptedAnswers.join(' / ') : ''));
+                            } else {
+                                const opts = qType === 'tf'
+                                    ? ((Array.isArray(q.options) && q.options.length >= 2) ? q.options : ['صح', 'خطأ'])
+                                    : (q.options || []);
+                                isCorrect = userAns === q.correct;
+                                userAnsText = (typeof userAns === 'number' && opts[userAns] !== undefined) ? opts[userAns] : 'لم تُجب';
+                                correctAnsText = opts[q.correct] !== undefined ? opts[q.correct] : '';
+                            }
+
                             return `
                                 <div class="p-4 rounded-2xl border ${isCorrect ? 'bg-emerald-50/60 border-emerald-300' : 'bg-rose-50/60 border-rose-300'} space-y-2">
                                     <div class="flex items-start justify-between gap-2">
@@ -5204,11 +6230,11 @@
                                         </span>
                                     </div>
                                     <div class="text-xs text-slate-700">
-                                        <span>إجابتك: <strong>${userAns !== undefined ? q.options[userAns] : 'لم تُجب'}</strong></span>
-                                        ${!isCorrect ? `<span class="mr-3 text-emerald-800"> | الصحيح: <strong>${q.options[q.correct]}</strong></span>` : ''}
+                                        <span>إجابتك: <strong>${userAnsText}</strong></span>
+                                        ${!isCorrect ? `<span class="mr-3 text-emerald-800"> | الصحيح: <strong>${correctAnsText}</strong></span>` : ''}
                                     </div>
                                     <div class="p-2.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-700">
-                                        <strong class="text-indigo-700">التفسير:</strong> ${q.explanation}
+                                        <strong class="text-indigo-700">التفسير:</strong> ${q.explanation || 'تصحيح تلقائي من منصة MISS NERMEEN SAAD'}
                                     </div>
                                 </div>
                             `;
@@ -5216,17 +6242,109 @@
                     </div>
                 </div>
             `;
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.attachStageWatermark('quiz-body-container', exam.title);
+            }
         }
 
         function closeQuizModal() {
             if (state.quizTimerInterval) clearInterval(state.quizTimerInterval);
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.detachStageWatermark('quiz-body-container');
+            }
             closeModal('modal-quiz-engine');
+        }
+
+        function syncQuestionBuilderItemUI(block, isInteractiveFormat) {
+            if (!block) return;
+            const qType = block.querySelector('.qb-type')?.value || 'mcq';
+            const qInput = block.querySelector('.qb-q');
+            const mcqPanel = block.querySelector('.qb-mcq-panel');
+            const tfPanel = block.querySelector('.qb-tf-panel');
+            const fillPanel = block.querySelector('.qb-fill-panel');
+            const fillInput = block.querySelector('.qb-fill-answer');
+
+            if (qInput) qInput.required = isInteractiveFormat;
+            if (mcqPanel) {
+                mcqPanel.classList.toggle('hidden', qType !== 'mcq');
+                ['.qb-opt0', '.qb-opt1', '.qb-opt2', '.qb-opt3'].forEach(sel => {
+                    const inp = block.querySelector(sel);
+                    if (inp) inp.required = isInteractiveFormat && qType === 'mcq';
+                });
+            }
+            if (tfPanel) {
+                tfPanel.classList.toggle('hidden', qType !== 'tf');
+            }
+            if (fillPanel) {
+                fillPanel.classList.toggle('hidden', qType !== 'fill');
+            }
+            if (fillInput) {
+                fillInput.required = isInteractiveFormat && qType === 'fill';
+            }
+        }
+
+        function toggleAddExamFormat() {
+            const fmt = document.querySelector('input[name="new-exam-format"]:checked')?.value || 'interactive';
+            const isInteractive = fmt === 'interactive';
+            const interactiveBox = document.getElementById('exam-interactive-builder-box');
+            const pdfBox = document.getElementById('exam-pdf-upload-box');
+            const submitBtn = document.getElementById('btn-submit-new-exam');
+
+            if (interactiveBox) interactiveBox.classList.toggle('hidden', !isInteractive);
+            if (pdfBox) pdfBox.classList.toggle('hidden', isInteractive);
+            if (submitBtn) {
+                submitBtn.textContent = isInteractive ? 'نشر الامتحان التفاعلي' : 'رفع ونشر امتحان الـ PDF';
+            }
+
+            document.querySelectorAll('#new-exam-questions-container .question-builder-item').forEach(block => {
+                syncQuestionBuilderItemUI(block, isInteractive);
+            });
+        }
+
+        function onQuestionTypeChange(selEl) {
+            const block = selEl && selEl.closest ? selEl.closest('.question-builder-item') : null;
+            const fmt = document.querySelector('input[name="new-exam-format"]:checked')?.value || 'interactive';
+            syncQuestionBuilderItemUI(block, fmt === 'interactive');
+        }
+
+        function renumberQuestionBuilderItems() {
+            document.querySelectorAll('#new-exam-questions-container .question-builder-item').forEach((block, i) => {
+                const numEl = block.querySelector('.qb-num');
+                if (numEl) numEl.textContent = String(i + 1);
+            });
+        }
+
+        function removeQuestionField(btnEl) {
+            const container = document.getElementById('new-exam-questions-container');
+            if (!container) return;
+            const items = container.querySelectorAll('.question-builder-item');
+            if (items.length <= 1) {
+                showToast('يجب أن يحتوي الامتحان التفاعلي على سؤال واحد على الأقل.', 'amber');
+                return;
+            }
+            const block = btnEl && btnEl.closest ? btnEl.closest('.question-builder-item') : null;
+            if (block) {
+                block.remove();
+                renumberQuestionBuilderItems();
+            }
         }
 
         function openAddExamModal() {
             document.getElementById('form-add-exam').reset();
+            const interactiveRadio = document.querySelector('input[name="new-exam-format"][value="interactive"]');
+            if (interactiveRadio) interactiveRadio.checked = true;
+            const progBox = document.getElementById('exam-pdf-upload-progress-box');
+            const progBar = document.getElementById('exam-pdf-upload-bar');
+            const progPct = document.getElementById('exam-pdf-upload-pct');
+            const submitBtn = document.getElementById('btn-submit-new-exam');
+            if (progBox) progBox.classList.add('hidden');
+            if (progBar) progBar.style.width = '0%';
+            if (progPct) progPct.textContent = '0%';
+            if (submitBtn) submitBtn.disabled = false;
+
             document.getElementById('new-exam-questions-container').innerHTML = '';
             addQuestionFieldToModal();
+            toggleAddExamFormat();
             document.getElementById('modal-add-exam').classList.remove('hidden');
         }
 
@@ -5236,48 +6354,193 @@
             const div = document.createElement('div');
             div.className = 'p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 question-builder-item';
             div.innerHTML = `
-                <span class="text-xs font-extrabold text-indigo-700">السؤال رقم (${idx})</span>
-                <input type="text" required placeholder="نص السؤال..." class="qb-q w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-bold">
-                <div class="grid grid-cols-2 gap-2">
-                    <input type="text" required placeholder="الاختيار الأول" class="qb-opt0 p-2 bg-white border border-slate-200 rounded-lg text-xs">
-                    <input type="text" required placeholder="الاختيار الثاني" class="qb-opt1 p-2 bg-white border border-slate-200 rounded-lg text-xs">
-                    <input type="text" required placeholder="الاختيار الثالث" class="qb-opt2 p-2 bg-white border border-slate-200 rounded-lg text-xs">
-                    <input type="text" required placeholder="الاختيار الرابع" class="qb-opt3 p-2 bg-white border border-slate-200 rounded-lg text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-extrabold text-indigo-700">السؤال رقم (<span class="qb-num">${idx}</span>)</span>
+                    <div class="flex items-center gap-2">
+                        <select onchange="onQuestionTypeChange(this)" class="qb-type px-2.5 py-1.5 bg-white border border-indigo-200 rounded-lg text-xs font-extrabold text-slate-800">
+                            <option value="mcq">اختيار من متعدد (4 اختيارات)</option>
+                            <option value="tf">صح أم خطأ</option>
+                            <option value="fill">أكمل الفراغ (إجابة نصية)</option>
+                        </select>
+                        <button type="button" onclick="removeQuestionField(this)" title="حذف هذا السؤال" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold border border-rose-200">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </div>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input type="text" required placeholder="نص السؤال (مثال لسؤال أكمل: الصيغة الكيميائية للماء هي ....)..." class="qb-q w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-bold">
+
+                <!-- MCQ Options Panel -->
+                <div class="qb-mcq-panel space-y-2">
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" required placeholder="الاختيار الأول" class="qb-opt0 p-2 bg-white border border-slate-200 rounded-lg text-xs">
+                        <input type="text" required placeholder="الاختيار الثاني" class="qb-opt1 p-2 bg-white border border-slate-200 rounded-lg text-xs">
+                        <input type="text" required placeholder="الاختيار الثالث" class="qb-opt2 p-2 bg-white border border-slate-200 rounded-lg text-xs">
+                        <input type="text" required placeholder="الاختيار الرابع" class="qb-opt3 p-2 bg-white border border-slate-200 rounded-lg text-xs">
+                    </div>
                     <select class="qb-correct w-full p-2 bg-white border border-slate-200 rounded-lg text-xs font-bold">
                         <option value="0">الإجابة الصحيحة: الاختيار الأول</option>
                         <option value="1">الإجابة الصحيحة: الاختيار الثاني</option>
                         <option value="2">الإجابة الصحيحة: الاختيار الثالث</option>
                         <option value="3">الإجابة الصحيحة: الاختيار الرابع</option>
                     </select>
-                    <input type="text" required placeholder="التفسير العلمي للحل..." class="qb-exp w-full p-2 bg-white border border-slate-200 rounded-lg text-xs">
                 </div>
+
+                <!-- True/False Options Panel -->
+                <div class="qb-tf-panel hidden">
+                    <select class="qb-tf-correct w-full p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-extrabold text-emerald-950">
+                        <option value="0">الإجابة الصحيحة: صح ✓ (العبارة صحيحة)</option>
+                        <option value="1">الإجابة الصحيحة: خطأ ✕ (العبارة خاطئة)</option>
+                    </select>
+                </div>
+
+                <!-- Fill-in-the-Blank Panel -->
+                <div class="qb-fill-panel hidden space-y-1">
+                    <input type="text" placeholder="الإجابة الصحيحة لـ (أكمل) — يمكنك إضافة بدائل مقبولة مفصولة بـ | مثل: H2O | ماء" class="qb-fill-answer w-full p-2.5 bg-amber-50 border border-amber-300 rounded-lg text-xs font-bold text-slate-900">
+                    <p class="text-[10px] text-slate-500">يدعم التصحيح التلقائي مع تجاهل التشكيل والمسافات الزائدة واختلاف الهمزات وحالة الحروف الإنجليزية.</p>
+                </div>
+
+                <input type="text" placeholder="التفسير العلمي للحل (اختياري)..." class="qb-exp w-full p-2 bg-white border border-slate-200 rounded-lg text-xs">
             `;
             container.appendChild(div);
+            const fmt = document.querySelector('input[name="new-exam-format"]:checked')?.value || 'interactive';
+            syncQuestionBuilderItemUI(div, fmt === 'interactive');
         }
 
-        function handleSaveNewExam(e) {
+        async function handleSaveNewExam(e) {
             e.preventDefault();
-            const qBlocks = document.querySelectorAll('.question-builder-item');
-            const questions = Array.from(qBlocks).map(block => ({
-                q: block.querySelector('.qb-q').value.trim(),
-                options: [
-                    block.querySelector('.qb-opt0').value.trim(),
-                    block.querySelector('.qb-opt1').value.trim(),
-                    block.querySelector('.qb-opt2').value.trim(),
-                    block.querySelector('.qb-opt3').value.trim()
-                ],
-                correct: parseInt(block.querySelector('.qb-correct').value, 10),
-                explanation: block.querySelector('.qb-exp').value.trim()
-            }));
+            const examFormat = document.querySelector('input[name="new-exam-format"]:checked')?.value || 'interactive';
+            const title = document.getElementById('new-exam-title').value.trim();
+            const subject = document.getElementById('new-exam-subject').value;
+            const grade = document.getElementById('new-exam-grade').value;
+            const duration = parseInt(document.getElementById('new-exam-duration').value, 10) || 15;
+
+            if (examFormat === 'pdf') {
+                const fileInput = document.getElementById('new-exam-pdf-file');
+                const urlInput = (document.getElementById('new-exam-pdf-url')?.value || '').trim();
+                const pages = parseInt(document.getElementById('new-exam-pdf-pages')?.value, 10) || 4;
+                const desc = (document.getElementById('new-exam-pdf-desc')?.value || '').trim();
+                const hasFile = Boolean(fileInput && fileInput.files && fileInput.files.length > 0);
+
+                if (!hasFile && !urlInput) {
+                    showToast('يرجى اختيار ملف PDF للرفع أو لصق رابط امتحان PDF / Google Drive.', 'rose');
+                    return;
+                }
+
+                let finalUrl = urlInput;
+                let driveFileId = '';
+                let downloadUrl = '';
+
+                if (hasFile) {
+                    const file = fileInput.files[0];
+                    const submitBtn = document.getElementById('btn-submit-new-exam');
+                    const progBox = document.getElementById('exam-pdf-upload-progress-box');
+                    const progBar = document.getElementById('exam-pdf-upload-bar');
+                    const progPct = document.getElementById('exam-pdf-upload-pct');
+                    const progTxt = document.getElementById('exam-pdf-upload-status-text');
+
+                    if (window.CloudSync && window.CloudSync.hasCloudBackend()) {
+                        if (submitBtn) submitBtn.disabled = true;
+                        if (progBox) progBox.classList.remove('hidden');
+                        try {
+                            const uploaded = await window.CloudSync.uploadFileToGoogleDrive(file, 'pdfs', (pct, loaded, total) => {
+                                if (progBar) progBar.style.width = `${pct}%`;
+                                if (progPct) progPct.textContent = `${pct}%`;
+                                if (progTxt) progTxt.textContent = `جاري رفع امتحان PDF إلى Google Drive (${loaded}/${total} MB)...`;
+                            });
+                            driveFileId = uploaded.fileId || '';
+                            finalUrl = uploaded.previewUrl || uploaded.viewUrl || '';
+                            downloadUrl = uploaded.downloadUrl || '';
+                        } catch (err) {
+                            showToast(err.message || 'فشل رفع امتحان PDF إلى Google Drive', 'rose');
+                            if (submitBtn) submitBtn.disabled = false;
+                            return;
+                        } finally {
+                            if (submitBtn) submitBtn.disabled = false;
+                            if (progBox) progBox.classList.add('hidden');
+                        }
+                    } else {
+                        finalUrl = URL.createObjectURL(file);
+                        showToast('تنبيه: لم يتم ربط Google Drive بعد، لذا ملف الامتحان محفوظ مؤقتاً على هذا الجهاز فقط.', 'amber');
+                    }
+                } else if (urlInput && window.CloudSync) {
+                    driveFileId = window.CloudSync.extractGoogleDriveFileId(urlInput) || '';
+                }
+
+                state.exams.unshift({
+                    id: 'ex-' + Date.now(),
+                    examFormat: 'pdf',
+                    title,
+                    subject,
+                    grade,
+                    duration,
+                    pages,
+                    desc: desc || 'امتحان بصيغة PDF محمي ضد التحميل والتصوير والطباعة.',
+                    driveFileId,
+                    pdfUrl: finalUrl,
+                    downloadUrl,
+                    questions: []
+                });
+
+                closeModal('modal-add-exam');
+                switchMainTab('exams');
+                persistAdminState('نشر امتحان PDF جديد...');
+                showToast('تم نشر امتحان الـ PDF المحمي ومزامنته على جميع الأجهزة بنجاح!', 'emerald');
+                return;
+            }
+
+            const qBlocks = document.querySelectorAll('#new-exam-questions-container .question-builder-item');
+            if (qBlocks.length === 0) {
+                showToast('يرجى إضافة سؤال واحد على الأقل للامتحان التفاعلي.', 'rose');
+                return;
+            }
+
+            const questions = Array.from(qBlocks).map(block => {
+                const qType = block.querySelector('.qb-type')?.value || 'mcq';
+                const q = block.querySelector('.qb-q').value.trim();
+                const explanation = block.querySelector('.qb-exp')?.value.trim() || 'تصحيح تلقائي من منصة MISS NERMEEN SAAD';
+
+                if (qType === 'tf') {
+                    const correct = parseInt(block.querySelector('.qb-tf-correct').value, 10) === 1 ? 1 : 0;
+                    return {
+                        type: 'tf',
+                        q,
+                        options: ['صح (العبارة صحيحة)', 'خطأ (العبارة خاطئة)'],
+                        correct,
+                        explanation
+                    };
+                }
+
+                if (qType === 'fill') {
+                    const correctText = block.querySelector('.qb-fill-answer').value.trim();
+                    return {
+                        type: 'fill',
+                        q,
+                        correctText,
+                        explanation
+                    };
+                }
+
+                return {
+                    type: 'mcq',
+                    q,
+                    options: [
+                        block.querySelector('.qb-opt0').value.trim(),
+                        block.querySelector('.qb-opt1').value.trim(),
+                        block.querySelector('.qb-opt2').value.trim(),
+                        block.querySelector('.qb-opt3').value.trim()
+                    ],
+                    correct: parseInt(block.querySelector('.qb-correct').value, 10),
+                    explanation
+                };
+            });
 
             state.exams.unshift({
                 id: 'ex-' + Date.now(),
-                title: document.getElementById('new-exam-title').value.trim(),
-                subject: document.getElementById('new-exam-subject').value,
-                grade: document.getElementById('new-exam-grade').value,
-                duration: parseInt(document.getElementById('new-exam-duration').value, 10) || 15,
+                examFormat: 'interactive',
+                title,
+                subject,
+                grade,
+                duration,
                 questions
             });
 
@@ -5499,6 +6762,8 @@
         function openAddStudentModal() {
             document.getElementById('form-add-student').reset();
             document.getElementById('st-code').value = 'ST-' + Math.floor(105 + Math.random() * 290);
+            const subjSel = document.getElementById('st-allowed-subjects');
+            if (subjSel) subjSel.value = 'both';
             document.getElementById('modal-add-student').classList.remove('hidden');
         }
 
@@ -5508,6 +6773,8 @@
             document.getElementById('st-code').value = st.code;
             document.getElementById('st-name').value = st.name;
             document.getElementById('st-grade').value = st.grade;
+            const subjSel = document.getElementById('st-allowed-subjects');
+            if (subjSel) subjSel.value = subjectsArrayToChoice(st.allowedSubjects);
             document.getElementById('st-attendance').value = st.attendance;
             document.getElementById('st-chem').value = st.chemScore;
             document.getElementById('st-phys').value = st.physScore;
@@ -5521,6 +6788,7 @@
             const code = document.getElementById('st-code').value.trim().toUpperCase();
             const name = document.getElementById('st-name').value.trim();
             const grade = document.getElementById('st-grade').value;
+            const allowedSubjects = subjectChoiceToArray(document.getElementById('st-allowed-subjects')?.value || 'both');
             const attendance = parseInt(document.getElementById('st-attendance').value, 10);
             const chemScore = parseInt(document.getElementById('st-chem').value, 10);
             const physScore = parseInt(document.getElementById('st-phys').value, 10);
@@ -5529,9 +6797,44 @@
 
             const existingIdx = state.students.findIndex(s => s.code.toUpperCase() === code);
             if (existingIdx > -1) {
-                state.students[existingIdx] = { ...state.students[existingIdx], name, grade, attendance, chemScore, physScore, behavior, note };
+                state.students[existingIdx] = {
+                    ...state.students[existingIdx],
+                    name,
+                    grade,
+                    allowedSubjects: allowedSubjects.slice(),
+                    attendance,
+                    chemScore,
+                    physScore,
+                    behavior,
+                    note
+                };
             } else {
-                state.students.unshift({ code, name, grade, parentName: `ولي أمر الطالب ${name}`, attendance, chemScore, physScore, behavior, isSubscribed: false, canDownloadPdf: false, canDownloadVideo: false, examHistory: [], note, messages: [] });
+                state.students.unshift({
+                    code,
+                    name,
+                    grade,
+                    allowedSubjects: allowedSubjects.slice(),
+                    parentName: `ولي أمر الطالب ${name}`,
+                    attendance,
+                    chemScore,
+                    physScore,
+                    behavior,
+                    isSubscribed: false,
+                    canDownloadPdf: false,
+                    canDownloadVideo: false,
+                    examHistory: [],
+                    note,
+                    messages: []
+                });
+            }
+
+            if (Array.isArray(state.accounts)) {
+                state.accounts.forEach(a => {
+                    if (a.role === 'student' && String(a.studentCode || '').toUpperCase() === code) {
+                        a.grade = grade;
+                        a.allowedSubjects = allowedSubjects.slice();
+                    }
+                });
             }
 
             state.activeStudentCode = code;
@@ -5541,13 +6844,190 @@
             showToast(`تم حفظ وتحديث تقرير الطالب (${name}) ومزامنته بنجاح!`, 'emerald');
         }
 
+        // ==========================================================
+        // ADMIN IP SECURITY CENTER & VIOLATION MANAGEMENT
+        // ==========================================================
+        function escapeSecurityHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function openSecurityCenterModal() {
+            if (!state.isTeacherAuthenticated) return;
+            renderSecurityCenterModal();
+            const modalEl = document.getElementById('modal-security-center');
+            if (modalEl) modalEl.classList.remove('hidden');
+        }
+
+        function renderSecurityCenterModal() {
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.ensureSecurityState(state);
+            }
+            const cfg = state.securityConfig || {};
+            const setChk = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.checked = val !== false;
+            };
+            setChk('sec-cfg-strictIpLock', cfg.strictIpLock);
+            setChk('sec-cfg-blockScreenshots', cfg.blockScreenshots);
+            setChk('sec-cfg-blurOnFocusLoss', cfg.blurOnFocusLoss);
+            setChk('sec-cfg-dynamicWatermark', cfg.dynamicWatermark);
+            setChk('sec-cfg-blockDevTools', cfg.blockDevTools);
+            setChk('sec-cfg-blockScreenCaptureApi', cfg.blockScreenCaptureApi);
+            setChk('sec-cfg-exemptAdmin', cfg.exemptTeacherAdmin);
+
+            const maxEl = document.getElementById('sec-cfg-maxStrikes');
+            if (maxEl) maxEl.value = Number(cfg.maxStrikesBeforeLock || 5);
+
+            const violations = Array.isArray(state.securityViolations) ? state.securityViolations : [];
+            const countLabel = document.getElementById('security-violations-count-label');
+            if (countLabel) countLabel.textContent = `${violations.length} مخالفة`;
+            const badge = document.getElementById('admin-violations-badge');
+            if (badge) badge.textContent = String(violations.length);
+
+            const lockedListEl = document.getElementById('security-locked-accounts-list');
+            if (lockedListEl) {
+                const lockedEntries = Object.values(state.lockedAccounts || {});
+                try {
+                    const localDevLockRaw = localStorage.getItem('miss_nermeen_ip_device_lock_v1');
+                    if (localDevLockRaw) {
+                        const localLock = JSON.parse(localDevLockRaw);
+                        if (localLock && localLock.code && !state.lockedAccounts[localLock.code]) {
+                            lockedEntries.push({
+                                studentCode: localLock.code,
+                                studentName: localLock.code === 'GUEST' ? 'زائر على هذا الجهاز' : localLock.code,
+                                lockedAt: localLock.lockedAt || Date.now(),
+                                reason: localLock.reason || 'DEVICE_LOCK'
+                            });
+                        }
+                    }
+                } catch (e) {}
+
+                if (lockedEntries.length === 0) {
+                    lockedListEl.innerHTML = `<div class="p-3 rounded-xl bg-white border border-rose-200 text-xs font-bold text-slate-600">لا توجد حسابات مقفولة حالياً.</div>`;
+                } else {
+                    lockedListEl.innerHTML = lockedEntries.map(entry => {
+                        const code = escapeSecurityHtml(entry.studentCode);
+                        const name = escapeSecurityHtml(entry.studentName || entry.studentCode);
+                        const reason = escapeSecurityHtml(entry.reason || '');
+                        const dt = entry.lockedAt ? new Date(entry.lockedAt).toLocaleString('ar-EG') : '';
+                        return `
+                            <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-white border border-rose-300">
+                                <div class="text-xs">
+                                    <div class="font-black text-slate-900">${name} <span class="font-mono text-rose-700">(${code})</span></div>
+                                    <div class="text-[11px] text-slate-500">السبب: ${reason} • ${dt}</div>
+                                </div>
+                                <button type="button" onclick="unlockLockedAccount('${code}')" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm transition">
+                                    <i class="fa-solid fa-unlock ml-1"></i>فك القفل
+                                </button>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+
+            const tbody = document.getElementById('security-violations-tbody');
+            if (tbody) {
+                if (violations.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-500 font-bold">لم يتم رصد أي محاولات مخالفة حتى الآن.</td></tr>`;
+                } else {
+                    tbody.innerHTML = violations.map(v => {
+                        const dt = v.timestamp ? new Date(v.timestamp).toLocaleString('ar-EG') : '';
+                        return `
+                            <tr class="hover:bg-slate-50">
+                                <td class="py-2.5 px-3 font-extrabold text-slate-900">${escapeSecurityHtml(v.studentName || 'زائر')}</td>
+                                <td class="py-2.5 px-3 font-mono font-bold text-indigo-700">${escapeSecurityHtml(v.studentCode || 'GUEST')}</td>
+                                <td class="py-2.5 px-3 font-bold text-rose-700">${escapeSecurityHtml(v.typeLabel || v.type)}</td>
+                                <td class="py-2.5 px-3 text-slate-700">${escapeSecurityHtml(v.contentTitle || 'المنصة')}</td>
+                                <td class="py-2.5 px-3 text-slate-500 whitespace-nowrap">${escapeSecurityHtml(dt)}</td>
+                                <td class="py-2.5 px-3 font-mono text-slate-600">${escapeSecurityHtml(v.device || '')}</td>
+                            </tr>
+                        `;
+                    }).join('');
+                }
+            }
+        }
+
+        function handleSaveSecurityConfig(e) {
+            e.preventDefault();
+            if (!state.isTeacherAuthenticated) return;
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.ensureSecurityState(state);
+            }
+            const getChk = (id) => {
+                const el = document.getElementById(id);
+                return el ? Boolean(el.checked) : true;
+            };
+            const maxStrikesRaw = parseInt((document.getElementById('sec-cfg-maxStrikes') || {}).value || '5', 10);
+            state.securityConfig = {
+                ...(state.securityConfig || {}),
+                strictIpLock: getChk('sec-cfg-strictIpLock'),
+                blockScreenshots: getChk('sec-cfg-blockScreenshots'),
+                blurOnFocusLoss: getChk('sec-cfg-blurOnFocusLoss'),
+                dynamicWatermark: getChk('sec-cfg-dynamicWatermark'),
+                blockDevTools: getChk('sec-cfg-blockDevTools'),
+                blockScreenCaptureApi: getChk('sec-cfg-blockScreenCaptureApi'),
+                exemptTeacherAdmin: getChk('sec-cfg-exemptAdmin'),
+                maxStrikesBeforeLock: Math.min(25, Math.max(1, isNaN(maxStrikesRaw) ? 5 : maxStrikesRaw))
+            };
+            renderAll();
+            persistAdminState('تحديث سياسات الأمان وحماية الملكية الفكرية...');
+            closeModal('modal-security-center');
+            showToast('تم حفظ وتطبيق سياسات درع الحماية ومزامنتها على كل الأجهزة بنجاح!', 'emerald');
+        }
+
+        function unlockLockedAccount(code) {
+            if (!state.isTeacherAuthenticated) return;
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.unlockAccount(code);
+            } else if (state.lockedAccounts && state.lockedAccounts[code]) {
+                delete state.lockedAccounts[code];
+            }
+            renderSecurityCenterModal();
+            persistAdminState('فك قفل حساب طالب...');
+            showToast(`تم فك القفل عن (${code}) وإعادة تفعيله بنجاح!`, 'emerald');
+        }
+
+        function clearSecurityViolationsLog() {
+            if (!state.isTeacherAuthenticated) return;
+            if (!confirm('هل تريد مسح سجل مخالفات الأمان بالكامل من المنصة؟')) return;
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.clearViolations();
+            } else {
+                state.securityViolations = [];
+            }
+            renderSecurityCenterModal();
+            persistAdminState('مسح سجل مخالفات الأمان...');
+            showToast('تم مسح سجل المخالفات بنجاح.', 'amber');
+        }
+
         function closeModal(modalId) {
+            if (window.PlatformSecurityShield) {
+                if (modalId === 'modal-content-viewer') {
+                    window.PlatformSecurityShield.detachStageWatermark('viewer-body');
+                } else if (modalId === 'modal-quiz-engine') {
+                    window.PlatformSecurityShield.detachStageWatermark('quiz-body-container');
+                }
+            }
             const modalEl = document.getElementById(modalId);
-            if (modalEl) modalEl.classList.add('hidden');
+            if (modalEl) {
+                if (document.activeElement && modalEl.contains(document.activeElement) && typeof document.activeElement.blur === 'function') {
+                    document.activeElement.blur();
+                }
+                modalEl.classList.add('hidden');
+            }
         }
 
         function syncGlobalContentProtection() {
-            const isPermitted = state.role === 'teacher' || (canCurrentUserDownloadPdf() && canCurrentUserDownloadVideo());
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.sync(state);
+                return;
+            }
+            const isPermitted = state.role === 'teacher' && state.isTeacherAuthenticated;
             document.body.classList.toggle('content-protected', !isPermitted);
 
             ['view-curriculum', 'view-pdfs', 'view-videos', 'view-exams'].forEach(secId => {
@@ -5567,16 +7047,24 @@
                 const el = document.getElementById(id);
                 if (el) el.textContent = String(val);
             };
-            setCount('hero-stat-curriculum', Array.isArray(state.curriculum) ? state.curriculum.length : 0);
-            setCount('hero-stat-pdfs', Array.isArray(state.pdfs) ? state.pdfs.length : 0);
-            setCount('hero-stat-videos', Array.isArray(state.videos) ? state.videos.length : 0);
-            setCount('hero-stat-exams', Array.isArray(state.exams) ? state.exams.length : 0);
+            setCount('hero-stat-curriculum', Array.isArray(state.curriculum) ? state.curriculum.filter(i => canCurrentUserAccessItem(i.grade, i.subject)).length : 0);
+            setCount('hero-stat-pdfs', Array.isArray(state.pdfs) ? state.pdfs.filter(i => canCurrentUserAccessItem(i.grade, i.subject)).length : 0);
+            setCount('hero-stat-videos', Array.isArray(state.videos) ? state.videos.filter(i => canCurrentUserAccessItem(i.grade, i.subject)).length : 0);
+            setCount('hero-stat-exams', Array.isArray(state.exams) ? state.exams.filter(i => canCurrentUserAccessItem(i.grade, i.subject)).length : 0);
         }
 
         function renderAll() {
             applyRolePermissions();
             syncGlobalContentProtection();
-            updateFilterIndicator();
+            enforceStudentAccessFilters();
+            syncFilterDockAccessUI();
+            const roleBadgeEl = document.getElementById('active-role-badge');
+            if (roleBadgeEl && state.role === 'student') {
+                const scope = getCurrentStudentAccessScope();
+                roleBadgeEl.textContent = scope.restricted
+                    ? `حساب طالب • ${GRADE_META[scope.grade] || ''} (${formatAllowedSubjectsArabic(scope.subjects)})`
+                    : 'حساب طالب';
+            }
             updateHeroLiveStats();
             renderCurriculumItems();
             renderPdfsSection();
@@ -5588,44 +7076,6 @@
             renderSubscriptionsSection();
         }
 
-        // Strict Global Protection: block Save/Print/View-Source/Copy on ALL educational content without Admin permission
-        function isProtectedMaterialActive() {
-            if (state.role === 'teacher') return false;
-            const protectedModals = ['modal-video-player', 'modal-pdf-viewer', 'modal-content-viewer', 'modal-quiz-engine'];
-            const anyModalOpen = protectedModals.some(id => {
-                const el = document.getElementById(id);
-                return el && !el.classList.contains('hidden');
-            });
-            if (anyModalOpen) return true;
-            return ['curriculum', 'pdfs', 'videos', 'exams'].includes(state.activeTab);
-        }
-
-        document.addEventListener('keydown', function(e) {
-            if (state.role === 'teacher') return;
-            const key = (e.key || '').toLowerCase();
-            if ((e.ctrlKey || e.metaKey) && ['s', 'p', 'u'].includes(key)) {
-                if (isProtectedMaterialActive() && !canCurrentUserDownloadPdf()) {
-                    e.preventDefault();
-                    showToast('ممنوع التحميل أو الحفظ أو الطباعة بدون تصريح مباشر من الأدمن!', 'rose');
-                }
-            }
-            if ((e.ctrlKey || e.metaKey) && key === 'c' && isProtectedMaterialActive() && !canCurrentUserDownloadPdf()) {
-                const tag = (document.activeElement && document.activeElement.tagName) || '';
-                if (!['INPUT', 'TEXTAREA'].includes(tag)) {
-                    e.preventDefault();
-                    showToast('ممنوع نسخ المادة العلمية بدون تصريح من الأدمن!', 'rose');
-                }
-            }
-        });
-
-        document.addEventListener('contextmenu', function(e) {
-            if (state.role === 'teacher' || canCurrentUserDownloadPdf()) return;
-            const protectedTarget = e.target && e.target.closest('#view-curriculum, #view-pdfs, #view-videos, #view-exams, #modal-content-viewer, #modal-pdf-viewer, #modal-video-player, #modal-quiz-engine');
-            if (protectedTarget) {
-                e.preventDefault();
-            }
-        });
-
         // Expose all functions globally
         Object.assign(window, {
             showToast, applyPlatformBranding, renderAll, scrollToPlatformContent,
@@ -5633,10 +7083,11 @@
             manualForceSyncNow, triggerCloudDriveBackup, copyShareableCloudLink, openDriveFolderShortcut,
             setRole, requestTeacherAccess, toggleAdminPassVisibility, handleTeacherSecretLogin,
             logoutTeacher, openTeacherSecurityModal, handleUpdateAdminCredentials,
+            openSecurityCenterModal, handleSaveSecurityConfig, unlockLockedAccount, clearSecurityViolationsLog,
             openSubscriptionModal, selectSubscriptionPlan, previewInstaPayReceiptFile, handleSubmitInstaPayReceipt,
             activateFreeTrialForAll, disableFreeTrialForAll, saveInstaPaySettings,
             approveInstaPayReceipt, rejectInstaPayReceipt, toggleAccountSubscription,
-            toggleAccountPdfDownload, toggleAccountVideoDownload, deleteStudentAccountCompletely,
+            toggleAccountPdfDownload, toggleAccountVideoDownload, updateStudentAllowedSubjects, deleteStudentAccountCompletely,
             handleRequestPasswordReset, handleApplyPasswordReset, deletePasswordResetCode,
             openBrandingModal, previewBrandLogoFile, previewBrandLogoUrl, previewBrandBgFile,
             previewBrandBgUrl, applyPresetGradient, resetLogoToDefault, resetBackgroundToDefault,
@@ -5645,16 +7096,19 @@
             handleLoginAccount, copyCurrentStudentCode, copyIssuedStudentCode,
             copyTextToClipboard, clearAllDemoContent, switchMainTab, setGradeFilter, setSubjectFilter,
             setCurriculumSubTab, renderCurriculumItems, openContentViewer, deleteCurriculumItem,
-            openAddContentModal, handleSaveNewContent, openPdfViewer, downloadGeneratedPdfSummary,
+            openAddContentModal, handleSaveNewContent, openPdfViewer, closePdfViewerModal, downloadGeneratedPdfSummary,
             openAddPdfModal, handleSaveNewPdf, deletePdfItem, openVideoPlayer, closeVideoPlayerModal,
             handleVideoFileSelected, openAddVideoModal, handleSaveNewVideo, deleteVideoItem,
-            openAddAlertModal, handleSaveNewAlert, deleteAlertItem, deleteExamItem, startQuiz, selectQuizAnswer,
-            submitActiveQuiz, closeQuizModal, openAddExamModal, addQuestionFieldToModal,
+            openAddAlertModal, handleSaveNewAlert, deleteAlertItem, deleteExamItem, openPdfExamViewer, startQuiz, selectQuizAnswer,
+            setQuizTextAnswer, submitActiveQuiz, closeQuizModal, openAddExamModal, toggleAddExamFormat,
+            addQuestionFieldToModal, onQuestionTypeChange, removeQuestionField,
             handleSaveNewExam, selectStudentReport, searchStudentReport, sendParentTeacherMessage,
             openAddStudentModal, openEditStudentModal, handleSaveStudent, closeModal,
             onCloudHydrated: () => {
-                if (purgeLegacyDemoAccounts(false)) {
+                if (purgeLegacyDemoAccounts(false) || (state.role === 'student' && state.currentUser && state.currentUser.studentCode)) {
                     renderAll();
+                } else if (window.PlatformSecurityShield) {
+                    window.PlatformSecurityShield.sync(state);
                 }
             }
         });
@@ -5662,6 +7116,9 @@
         function bootstrapPlatform() {
             if (window.CloudSync) {
                 window.CloudSync.startSyncLifecycle(state);
+            }
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.init(state);
             }
             purgeLegacyDemoAccounts(true);
             applyPlatformBranding();
