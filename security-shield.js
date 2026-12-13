@@ -1,6 +1,6 @@
 /**
  * Platform Intellectual Property & Anti-Capture Security Shield
- * منصة MISS/ NERMEEN SAAD — درع حماية الملكية الفكرية الشامل (v6.0)
+ * منصة MISS/ NERMEEN SAAD — درع حماية الملكية الفكرية الشامل (v7.0)
  *
  * Layers:
  * 1. Global & Stage-scoped dynamic forensic watermarks (dense tiled diagonal canvas + roaming live badge)
@@ -8,7 +8,7 @@
  * 3. Protected Fullscreen Stage Wrapper (prevents raw video/iframe fullscreen that drops watermarks)
  * 4. Keyboard, Mouse, Touch, Clipboard, Print, PiP, AirPlay, MediaRecorder & captureStream lockdown
  * 5. DOM Tamper Watchdog (MutationObserver + periodic integrity verification)
- * 6. Native Android FLAG_SECURE / iOS bridge hook + Guest Login Wall + Strike auto-lockout
+ * 6. Native Android FLAG_SECURE App-Only Gate + Guest Fullscreen Login Gate + Strike auto-lockout
  */
 (function () {
   const LS_STRIKES_KEY = 'miss_nermeen_ip_strikes_v1';
@@ -22,6 +22,9 @@
     blockDevTools: true,
     blockScreenCaptureApi: true,
     requireStudentLoginForContent: true,
+    requireMobileAppForStudents: true,
+    blockDesktopBrowsersForStudents: false,
+    androidAppDownloadUrl: './miss-nermeen-secure-app.apk',
     watermarkOpacity: 0.24,
     maxStrikesBeforeLock: 5,
     exemptTeacherAdmin: true
@@ -91,6 +94,62 @@
       stateRef.role === 'teacher' &&
       stateRef.isTeacherAuthenticated === true &&
       cfg.exemptTeacherAdmin !== false
+    );
+  }
+
+  function isInsideSecureNativeApp() {
+    try {
+      if (
+        window.AndroidSecurityBridge &&
+        typeof window.AndroidSecurityBridge.setSecure === 'function' &&
+        (typeof window.AndroidSecurityBridge.isNativeSecureApp !== 'function' ||
+          window.AndroidSecurityBridge.isNativeSecureApp() === true)
+      ) {
+        return true;
+      }
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.securityShield) {
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function isMobileOrTabletBrowser() {
+    try {
+      const ua = navigator.userAgent || '';
+      if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet|Silk|Kindle|HarmonyOS/i.test(ua)) {
+        return true;
+      }
+      if (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1) {
+        return true;
+      }
+      const minScreen = Math.min(
+        (window.screen && window.screen.width) || 9999,
+        (window.screen && window.screen.height) || 9999
+      );
+      if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && minScreen <= 1024) {
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function isBlockedByAppOnlyPolicy() {
+    if (isAdminExempt()) return false;
+    if (isInsideSecureNativeApp()) return false;
+    const cfg = getConfig();
+    if (cfg.blockDesktopBrowsersForStudents === true) return true;
+    return cfg.requireMobileAppForStudents !== false && isMobileOrTabletBrowser();
+  }
+
+  function isBlockedByGuestGate() {
+    if (isAdminExempt()) return false;
+    const cfg = getConfig();
+    if (cfg.requireStudentLoginForContent === false) return false;
+    if (!stateRef) return true;
+    return Boolean(
+      stateRef.role === 'student' &&
+      !(stateRef.currentUser && stateRef.currentUser.studentCode)
     );
   }
 
@@ -989,6 +1048,62 @@
       }
     }
 
+    const curtainHidingBody = blackoutActive ||
+      document.body.classList.contains('ip-screen-blackout') ||
+      document.body.classList.contains('ip-instant-curtain');
+
+    if (isBlockedByAppOnlyPolicy()) {
+      if (!document.body.classList.contains('ip-app-gate-active')) {
+        isInternalDomUpdate = true;
+        try {
+          document.body.classList.add('ip-app-gate-active');
+        } finally {
+          isInternalDomUpdate = false;
+        }
+        tampered = true;
+      }
+      const appGateEl = document.getElementById('mobile-app-required-gate');
+      if (!appGateEl) {
+        tampered = true;
+      } else if (!curtainHidingBody) {
+        const ags = window.getComputedStyle(appGateEl);
+        if (ags.display === 'none' || ags.visibility === 'hidden' || Number(ags.opacity) < 0.9) {
+          isInternalDomUpdate = true;
+          try {
+            document.body.classList.add('ip-app-gate-active');
+          } finally {
+            isInternalDomUpdate = false;
+          }
+          tampered = true;
+        }
+      }
+    } else if (isBlockedByGuestGate()) {
+      if (!document.body.classList.contains('ip-guest-gate-active')) {
+        isInternalDomUpdate = true;
+        try {
+          document.body.classList.add('ip-guest-gate-active');
+        } finally {
+          isInternalDomUpdate = false;
+        }
+        tampered = true;
+      }
+      const guestGateEl = document.getElementById('guest-fullscreen-gate');
+      if (!guestGateEl) {
+        tampered = true;
+      } else if (!curtainHidingBody) {
+        const ggs = window.getComputedStyle(guestGateEl);
+        if (ggs.display === 'none' || ggs.visibility === 'hidden' || Number(ggs.opacity) < 0.9) {
+          isInternalDomUpdate = true;
+          try {
+            document.body.classList.add('ip-guest-gate-active');
+          } finally {
+            isInternalDomUpdate = false;
+          }
+          tampered = true;
+        }
+      }
+    }
+
     if (cfg.dynamicWatermark !== false) {
       const globalLayer = document.getElementById('ip-global-watermark-layer');
       const roamBadge = document.getElementById('ip-roaming-watermark');
@@ -1603,16 +1718,56 @@
 
     const exempt = isAdminExempt();
     const cfg = getConfig();
-
-    document.body.classList.toggle('ip-shield-active', !exempt && cfg.strictIpLock !== false);
-    document.body.classList.toggle('content-protected', !exempt);
-
-    ['view-curriculum', 'view-pdfs', 'view-videos', 'view-exams'].forEach((secId) => {
-      const el = document.getElementById(secId);
-      if (el) el.classList.toggle('protected-content', !exempt);
-    });
-
+    const appGateBlocked = isBlockedByAppOnlyPolicy();
+    const guestGateBlocked = !appGateBlocked && isBlockedByGuestGate();
+    const apkUrl = String(cfg.androidAppDownloadUrl || './miss-nermeen-secure-app.apk').trim() || './miss-nermeen-secure-app.apk';
     const id = getIdentity();
+
+    isInternalDomUpdate = true;
+    try {
+      document.body.classList.toggle('ip-shield-active', !exempt && cfg.strictIpLock !== false);
+      document.body.classList.toggle('content-protected', !exempt);
+      document.body.classList.toggle('ip-app-gate-active', appGateBlocked);
+      document.body.classList.toggle('ip-guest-gate-active', guestGateBlocked);
+
+      ['view-curriculum', 'view-pdfs', 'view-videos', 'view-exams'].forEach((secId) => {
+        const el = document.getElementById(secId);
+        if (el) el.classList.toggle('protected-content', !exempt);
+      });
+
+      const appDlBtn = document.getElementById('mobile-app-gate-download-btn');
+      if (appDlBtn) appDlBtn.setAttribute('href', apkUrl);
+      const guestDlBtn = document.getElementById('guest-gate-android-btn');
+      if (guestDlBtn) guestDlBtn.setAttribute('href', apkUrl);
+
+      const appStatusEl = document.getElementById('mobile-app-gate-account-status');
+      if (appStatusEl) {
+        if (id.hasCode) {
+          appStatusEl.innerHTML = `<i class="fa-solid fa-user-lock text-rose-400 ml-1"></i>حساب الطالب المسجل <span class="text-amber-300 font-black">${escapeHtml(id.name)}</span> (<span class="font-mono text-amber-200">${escapeHtml(id.code)}</span>) مقفول داخل متصفح الموبايل لمنع السكرين شوت والتسجيل نهائياً — افتح نفس حسابك من داخل <b>تطبيق المنصة المحمي (APK)</b> فقط.`;
+        } else {
+          appStatusEl.innerHTML = `<i class="fa-solid fa-mobile-screen-button text-amber-300 ml-1"></i>المحتوى محمي نهائياً: لا يُسمح للزائر ولا لحسابات الطلاب المسجلة بفتح المنصة من متصفح الموبايل (Chrome / Safari) لتفادي لقطات الشاشة. استخدم تطبيق المنصة الرسمي.`;
+        }
+      }
+
+      if (appGateBlocked) {
+        [
+          'modal-content-viewer',
+          'modal-pdf-viewer',
+          'modal-video-player',
+          'modal-quiz-engine',
+          'modal-submit-pdf-exam',
+          'modal-auth'
+        ].forEach((mId) => {
+          const modalEl = document.getElementById(mId);
+          if (modalEl && !modalEl.classList.contains('hidden')) {
+            modalEl.classList.add('hidden');
+          }
+        });
+      }
+    } finally {
+      isInternalDomUpdate = false;
+    }
+
     const maxStrikes = Math.max(1, Number(cfg.maxStrikesBeforeLock || 5));
     if (!exempt && id.hasCode && !stateRef.lockedAccounts[id.code] && getStrikeCount(id.code) >= maxStrikes) {
       setStrikeCount(id.code, 0);
@@ -1640,7 +1795,12 @@
         clearTimeout(blurCheckTimer);
         blurCheckTimer = null;
       }
-      document.body.classList.remove('ip-screen-blackout', 'ip-instant-curtain');
+      isInternalDomUpdate = true;
+      try {
+        document.body.classList.remove('ip-screen-blackout', 'ip-instant-curtain', 'ip-app-gate-active', 'ip-guest-gate-active');
+      } finally {
+        isInternalDomUpdate = false;
+      }
       if (blackoutActive) {
         blackoutActive = false;
         currentBlackoutOpts = null;
@@ -1680,6 +1840,10 @@
     sync,
     ensureSecurityState,
     isAdminExempt,
+    isInsideSecureNativeApp,
+    isMobileOrTabletBrowser,
+    isBlockedByAppOnlyPolicy,
+    isBlockedByGuestGate,
     isCurrentAccountLocked,
     attachStageWatermark,
     detachStageWatermark,

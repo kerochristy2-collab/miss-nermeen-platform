@@ -4,7 +4,7 @@
  * while keeping Google Apps Script / Google Drive API calls live (never cached).
  */
 
-const CACHE_VERSION = 'miss-nermeen-pwa-v1.2.0';
+const CACHE_VERSION = 'miss-nermeen-pwa-v1.3.0';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
@@ -49,8 +49,9 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // Never intercept or cache live cloud sync / Google Drive / Google Apps Script endpoints
+  // Never intercept APK downloads or live cloud sync / Google Drive / Google Apps Script endpoints
   if (
+    url.pathname.toLowerCase().endsWith('.apk') ||
     url.hostname.includes('script.google.com') ||
     url.hostname.includes('script.googleusercontent.com') ||
     url.hostname.includes('googleapis.com') ||

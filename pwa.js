@@ -7,6 +7,7 @@
 
   function isStandaloneMode() {
     return (
+      Boolean(window.AndroidSecurityBridge) ||
       window.matchMedia('(display-mode: standalone)').matches ||
       window.navigator.standalone === true
     );
