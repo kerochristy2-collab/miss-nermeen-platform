@@ -227,6 +227,30 @@
         #toast-container {
             z-index: 2147483647 !important;
         }
+        #guest-fullscreen-gate {
+            display: none;
+            z-index: 9000;
+        }
+        #mobile-app-required-gate {
+            display: none;
+            z-index: 9200;
+        }
+        body.ip-app-gate-active #mobile-app-required-gate {
+            display: flex !important;
+        }
+        body.ip-app-gate-active > *:not(#mobile-app-required-gate):not(#modal-teacher-auth):not(#toast-container):not(#ip-blackout-shield):not(#ip-global-watermark-layer):not(#ip-roaming-watermark):not(script):not(style) {
+            display: none !important;
+        }
+        body.ip-guest-gate-active:not(.ip-app-gate-active) #guest-fullscreen-gate {
+            display: flex !important;
+        }
+        body.ip-guest-gate-active:not(.ip-app-gate-active) > *:not(#guest-fullscreen-gate):not(#modal-auth):not(#modal-student-code-issued):not(#modal-teacher-auth):not(#toast-container):not(#ip-blackout-shield):not(#ip-global-watermark-layer):not(#ip-roaming-watermark):not(script):not(style) {
+            display: none !important;
+        }
+        body.ip-guest-gate-active #modal-auth:not(.hidden),
+        body.ip-guest-gate-active #modal-student-code-issued:not(.hidden) {
+            z-index: 9500 !important;
+        }
         .ip-protected-stage:fullscreen,
         .ip-protected-stage:-webkit-full-screen {
             width: 100vw !important;
@@ -293,13 +317,114 @@
         }
     </style>
 </head>
-<body id="main-platform-body" class="min-h-screen flex flex-col bg-[#f6f8fc] text-slate-800">
+<body id="main-platform-body" class="min-h-screen flex flex-col bg-[#f6f8fc] text-slate-800 ip-guest-gate-active">
 
     <div id="print-blocked-notice-global" class="min-h-screen w-full items-center justify-center p-10 bg-white text-center">
         <div class="max-w-xl mx-auto p-8 border-4 border-rose-600 rounded-3xl bg-rose-50 text-rose-950 space-y-3">
             <div class="text-4xl text-rose-600"><i class="fa-solid fa-shield-halved"></i></div>
             <h2 class="text-2xl font-black">ممنوع الطباعة أو الحفظ كـ PDF</h2>
             <p class="text-sm font-bold leading-relaxed">جميع ملفات وفيديوهات ومذكرات واختبارات منصة MISS/ NERMEEN SAAD محمية بحقوق الملكية الفكرية، ولا يُسمح بطباعتها أو تصويرها نهائياً.</p>
+        </div>
+    </div>
+
+    <!-- Option 3: Fullscreen Guest Login Gate (Hides entire platform UI from Guests before sign-in) -->
+    <div id="guest-fullscreen-gate" class="fixed inset-0 bg-gradient-to-br from-[#050a18] via-[#0a132c] to-[#080f24] text-white overflow-y-auto items-center justify-center p-4 no-print">
+        <div class="max-w-lg w-full my-auto rounded-3xl bg-slate-900/95 border border-amber-400/35 shadow-2xl p-6 sm:p-8 text-center space-y-5">
+            <div class="flex flex-col items-center gap-3">
+                <img src="./platform-logo.jpg" alt="MISS/ NERMEEN SAAD" class="w-20 h-20 rounded-2xl object-cover border-2 border-amber-400/60 shadow-xl">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-600/20 border border-rose-400/40 text-rose-200 text-[11px] font-extrabold">
+                    <i class="fa-solid fa-shield-halved text-amber-300"></i>
+                    <span>بوابة الدخول المحمية • درع الملكية الفكرية v7.1</span>
+                </span>
+                <h1 class="text-xl sm:text-2xl font-black text-[#f3d796]">منصة MISS/ NERMEEN SAAD</h1>
+                <p class="text-xs sm:text-sm text-slate-300 font-bold leading-relaxed">
+                    بوابة الدخول المحمية — لا يظهر أي محتوى أو واجهة من المنصة قبل تسجيل الدخول بحساب طالب مفعّل أو ولي أمر أو أدمن.
+                </p>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-slate-950/75 border border-white/10 text-xs text-slate-300 leading-relaxed">
+                <i class="fa-solid fa-fingerprint text-amber-400 ml-1"></i>
+                جميع الدروس والملفات والامتحانات محمية بعزل الصف الدراسي والعلامة المائية الشخصية ومنع التصوير والتسجيل.
+            </div>
+
+            <div class="space-y-2.5">
+                <button type="button" onclick="openAuthModal('login')" class="w-full py-3 px-5 rounded-2xl bg-gradient-to-r from-[#e5b965] to-[#f3d796] hover:brightness-105 text-[#091124] font-black text-sm shadow-lg transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-right-to-bracket"></i>
+                    <span>تسجيل الدخول (طالب / ولي أمر)</span>
+                </button>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" onclick="openAuthModal('register')" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-user-plus"></i>
+                        <span>تسجيل طالب جديد</span>
+                    </button>
+                    <button type="button" onclick="openAuthModal('activate')" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-key"></i>
+                        <span>تفعيل كود الأدمن</span>
+                    </button>
+                </div>
+                <a id="guest-gate-android-btn" href="./miss-nermeen-secure-app.apk" download="miss-nermeen-secure-app.apk" class="w-full py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-emerald-400/40 text-emerald-300 font-extrabold text-xs transition flex items-center justify-center gap-2">
+                    <i class="fa-brands fa-android text-base"></i>
+                    <span>تحميل تطبيق الأندرويد المحمي (FLAG_SECURE APK)</span>
+                </a>
+            </div>
+
+            <div class="pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400">
+                <span>الكيمياء والفيزياء • 1ث / 2ث / 3ث</span>
+                <button type="button" onclick="requestTeacherAccess()" class="px-3 py-1 rounded-lg bg-white/5 hover:bg-amber-500/20 text-amber-300 font-bold border border-amber-400/25 transition">
+                    <i class="fa-solid fa-user-shield ml-1"></i>دخول الأدمن
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Option 1: Mobile Browser App-Only Lock (Blocks BOTH Guests & Registered Students on Mobile Browsers) -->
+    <div id="mobile-app-required-gate" class="fixed inset-0 bg-gradient-to-br from-[#060914] via-[#170917] to-[#080d1c] text-white overflow-y-auto items-center justify-center p-4 no-print">
+        <div class="max-w-lg w-full my-auto rounded-3xl bg-slate-900/95 border-2 border-rose-500/50 shadow-2xl p-6 sm:p-8 text-center space-y-4">
+            <div class="flex flex-col items-center gap-2.5">
+                <div class="relative">
+                    <img src="./platform-logo.jpg" alt="MISS/ NERMEEN SAAD" class="w-16 h-16 rounded-2xl object-cover border-2 border-amber-400/60 shadow-lg">
+                    <span class="absolute -bottom-1.5 -left-1.5 w-7 h-7 rounded-full bg-rose-600 border-2 border-slate-900 flex items-center justify-center text-white text-xs">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </span>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-600/25 border border-rose-400/50 text-rose-200 text-[11px] font-black">
+                    <i class="fa-solid fa-ban"></i>
+                    <span>متصفح الموبايل مقفول نهائياً لحماية الملكية الفكرية</span>
+                </span>
+                <h2 class="text-lg sm:text-xl font-black text-[#f3d796]">افتح المنصة من تطبيق الأندرويد المحمي فقط</h2>
+            </div>
+
+            <div id="mobile-app-gate-account-status" class="p-3.5 rounded-2xl bg-rose-950/70 border border-rose-400/40 text-xs text-rose-100 font-bold leading-relaxed text-right">
+                <i class="fa-solid fa-mobile-screen-button text-amber-300 ml-1"></i>
+                المحتوى محمي نهائياً: لا يُسمح للزائر ولا لحسابات الطلاب المسجلة بفتح المنصة من متصفح الموبايل (Chrome / Safari) لتفادي لقطات الشاشة. استخدم تطبيق المنصة الرسمي.
+            </div>
+
+            <a id="mobile-app-gate-download-btn" href="./miss-nermeen-secure-app.apk" download="miss-nermeen-secure-app.apk" class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-sm shadow-xl transition flex items-center justify-center gap-2.5">
+                <i class="fa-brands fa-android text-xl"></i>
+                <span>تحميل تطبيق المنصة المحمي للأندرويد (APK)</span>
+            </a>
+
+            <div class="p-4 rounded-2xl bg-slate-950/80 border border-white/10 text-right space-y-2 text-[11px] text-slate-300">
+                <div class="font-black text-amber-300 flex items-center gap-1.5">
+                    <i class="fa-solid fa-list-check"></i>
+                    <span>خطوات التثبيت والتشغيل (مرة واحدة فقط):</span>
+                </div>
+                <p>1. اضغط على زر <b>"تحميل تطبيق المنصة المحمي للأندرويد (APK)"</b> بالأعلى.</p>
+                <p>2. افتح الملف المُحمّل ووافق على التثبيت (السماح بتثبيت التطبيقات من المتصفح عند الطلب).</p>
+                <p>3. افتح تطبيق <b>MISS/ NERMEEN SAAD</b> وسجّل دخولك كطالب — وسيعمل مع منع السكرين شوت والتسجيل على مستوى نظام أندرويد (<code class="text-amber-200">FLAG_SECURE</code>).</p>
+            </div>
+
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+                <i class="fa-solid fa-circle-info text-sky-400 ml-1"></i>
+                ملاحظة لمستخدمي iPhone/iPad: لأن Safari لا يدعم حظر السكرين شوت، متصفحات الموبايل محظورة بالكامل؛ استخدم تطبيق الأندرويد المحمي أو جهاز كمبيوتر للمذاكرة.
+            </p>
+
+            <div class="pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400">
+                <span>حساب الأدمن معفي من التقييد</span>
+                <button type="button" onclick="requestTeacherAccess()" class="px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-amber-500/20 text-amber-300 font-bold border border-amber-400/30 transition">
+                    <i class="fa-solid fa-user-shield ml-1"></i>دخول الأدمن (معفي)
+                </button>
+            </div>
         </div>
     </div>
 
@@ -2370,8 +2495,20 @@
                         </label>
                         <label class="flex items-center gap-2.5 p-3 rounded-xl bg-rose-50/70 border border-rose-200 cursor-pointer sm:col-span-2">
                             <input type="checkbox" id="sec-cfg-requireLogin" class="w-4 h-4 accent-rose-600">
-                            <span>منع عرض المحتوى للزوار قبل تسجيل الدخول (إلزامي لعزل الصفوف والعلامة المائية)</span>
+                            <span>منع عرض المحتوى والواجهة بالكامل للزوار قبل تسجيل الدخول (شاشة دخول مقفولة على جميع الأجهزة)</span>
                         </label>
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-amber-50/80 border border-amber-300 cursor-pointer sm:col-span-2">
+                            <input type="checkbox" id="sec-cfg-requireMobileApp" class="w-4 h-4 accent-rose-600">
+                            <span>إلزام الزوار والطلاب المسجلين بفتح المنصة من تطبيق الأندرويد المحمي (FLAG_SECURE) فقط — ومنع متصفحات الموبايل بالكامل</span>
+                        </label>
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white border border-slate-200 cursor-pointer sm:col-span-2">
+                            <input type="checkbox" id="sec-cfg-blockDesktop" class="w-4 h-4 accent-rose-600">
+                            <span>قفل متصفحات الكمبيوتر أيضاً على الطلاب والزوار (قصر الدخول على تطبيق الأندرويد والأدمن فقط)</span>
+                        </label>
+                    </div>
+                    <div class="pt-1">
+                        <label for="sec-cfg-androidApkUrl" class="block text-xs font-extrabold text-slate-700 mb-1">رابط تحميل تطبيق الأندرويد المحمي (APK):</label>
+                        <input type="text" id="sec-cfg-androidApkUrl" dir="ltr" value="./miss-nermeen-secure-app.apk" placeholder="./miss-nermeen-secure-app.apk" class="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-mono font-bold text-left">
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center pt-1">
                         <div>
@@ -2434,7 +2571,7 @@
                         <span>ملاحظة تقنية هامة حول حماية المتصفح مقابل الحماية على مستوى النظام (OS/DRM):</span>
                     </div>
                     <p>تم تفعيل أقصى درجات الحماية الممكنة داخل المتصفح والـ PWA (منع الكليك يمين، النسخ، السحب، الطباعة، الحفظ، اختصارات السكرين شوت، إيماءة الـ 3 أصابع، أدوات المطورين، واجهة تسجيل الشاشة وMediaRecorder وcaptureStream ووضع PiP، التعتيم الفوري 0ms عند فقدان التركيز، العلامة المائية المكثفة بكود الطالب، منع التصفح للزوار قبل تسجيل الدخول، والقفل التلقائي للحساب).</p>
-                    <p class="text-slate-400">أما برامج تسجيل الشاشة الخارجية على مستوى نظام التشغيل (OS) أو التصوير بكاميرا هاتف أخرى فلا يستطيع أي موقع ويب ثابت منعها تقنياً بنسبة 100% على مستوى النظام؛ وللوصول لشاشة سوداء على مستوى نظام التشغيل في الفيديوهات مستقبلاً يلزم بث الفيديو عبر خدمة DRM مخصصة (مثل VdoCipher أو Bunny.net DRM) أو تطبيق أندرويد أصلي يفعل <code class="text-amber-200">FLAG_SECURE</code> (تم ربط جسر التطبيقات في درع v6.0).</p>
+                    <p class="text-slate-400">أما برامج تسجيل الشاشة وأزرار اللقطة على مستوى نظام التشغيل (OS) فلا يستطيع متصفح Chrome/Safari منعها بمفرده؛ لذا تم تفعيل قفل متصفحات الموبايل بالكامل (للزوار والطلاب المسجلين معاً) وتوجيههم لتطبيق الأندرويد المحمي <code class="text-amber-200">FLAG_SECURE</code> المدمج في درع <code class="text-amber-200">v7.1</code> بحيث تصبح اللقطات والتسجيل سوداء تماماً على مستوى النظام (مع إعفاء الأدمن بالكامل).</p>
                 </div>
             </div>
         </div>
@@ -2452,7 +2589,7 @@
                 </div>
                 <div>
                     <p class="font-black text-white text-sm sm:text-base">منصة MISS/ NERMEEN SAAD التعليمية</p>
-                    <p class="text-xs text-slate-400 mt-0.5">الكيمياء والفيزياء • أولى وثانية وثالثة ثانوي • <span class="text-[#f3d796] font-mono font-bold">v6.0 • محمي بدرع الملكية الفكرية</span></p>
+                    <p class="text-xs text-slate-400 mt-0.5">الكيمياء والفيزياء • أولى وثانية وثالثة ثانوي • <span class="text-[#f3d796] font-mono font-bold">v7.1 • محمي بدرع الملكية الفكرية وتطبيق FLAG_SECURE</span></p>
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
@@ -2894,6 +3031,9 @@
                 blockDevTools: true,
                 blockScreenCaptureApi: true,
                 requireStudentLoginForContent: true,
+                requireMobileAppForStudents: true,
+                blockDesktopBrowsersForStudents: false,
+                androidAppDownloadUrl: './miss-nermeen-secure-app.apk',
                 watermarkOpacity: 0.24,
                 maxStrikesBeforeLock: 5,
                 exemptTeacherAdmin: true
@@ -3230,6 +3370,13 @@
             const requireLogin = !state.securityConfig || state.securityConfig.requireStudentLoginForContent !== false;
             if (state.role === 'teacher' && state.isTeacherAuthenticated) {
                 return { restricted: false, guestBlocked: false, grade: 'all', subjects: ['chemistry', 'physics'] };
+            }
+            if (
+                window.PlatformSecurityShield &&
+                typeof window.PlatformSecurityShield.isBlockedByAppOnlyPolicy === 'function' &&
+                window.PlatformSecurityShield.isBlockedByAppOnlyPolicy()
+            ) {
+                return { restricted: true, guestBlocked: true, appRequiredBlocked: true, grade: 'none', subjects: [] };
             }
             if (state.role === 'student' && state.currentUser && state.currentUser.studentCode) {
                 const st = getActiveStudentRecord();
@@ -7573,7 +7720,12 @@
             setChk('sec-cfg-blockDevTools', cfg.blockDevTools);
             setChk('sec-cfg-blockScreenCaptureApi', cfg.blockScreenCaptureApi);
             setChk('sec-cfg-requireLogin', cfg.requireStudentLoginForContent !== false);
+            setChk('sec-cfg-requireMobileApp', cfg.requireMobileAppForStudents !== false);
+            setChk('sec-cfg-blockDesktop', cfg.blockDesktopBrowsersForStudents === true);
             setChk('sec-cfg-exemptAdmin', cfg.exemptTeacherAdmin);
+
+            const apkInp = document.getElementById('sec-cfg-androidApkUrl');
+            if (apkInp) apkInp.value = String(cfg.androidAppDownloadUrl || './miss-nermeen-secure-app.apk');
 
             const maxEl = document.getElementById('sec-cfg-maxStrikes');
             if (maxEl) maxEl.value = Number(cfg.maxStrikesBeforeLock || 5);
@@ -7658,6 +7810,7 @@
                 return el ? Boolean(el.checked) : true;
             };
             const maxStrikesRaw = parseInt((document.getElementById('sec-cfg-maxStrikes') || {}).value || '5', 10);
+            const apkUrlVal = String(document.getElementById('sec-cfg-androidApkUrl')?.value || '').trim() || './miss-nermeen-secure-app.apk';
             state.securityConfig = {
                 ...(state.securityConfig || {}),
                 strictIpLock: getChk('sec-cfg-strictIpLock'),
@@ -7667,6 +7820,9 @@
                 blockDevTools: getChk('sec-cfg-blockDevTools'),
                 blockScreenCaptureApi: getChk('sec-cfg-blockScreenCaptureApi'),
                 requireStudentLoginForContent: getChk('sec-cfg-requireLogin'),
+                requireMobileAppForStudents: getChk('sec-cfg-requireMobileApp'),
+                blockDesktopBrowsersForStudents: Boolean(document.getElementById('sec-cfg-blockDesktop')?.checked),
+                androidAppDownloadUrl: apkUrlVal,
                 exemptTeacherAdmin: getChk('sec-cfg-exemptAdmin'),
                 maxStrikesBeforeLock: Math.min(25, Math.max(1, isNaN(maxStrikesRaw) ? 5 : maxStrikesRaw))
             };

@@ -1,6 +1,6 @@
 /**
  * Platform Intellectual Property & Anti-Capture Security Shield
- * منصة MISS/ NERMEEN SAAD — درع حماية الملكية الفكرية الشامل (v7.0)
+ * منصة MISS/ NERMEEN SAAD — درع حماية الملكية الفكرية الشامل (v7.1)
  *
  * Layers:
  * 1. Global & Stage-scoped dynamic forensic watermarks (dense tiled diagonal canvas + roaming live badge)
@@ -13,6 +13,7 @@
 (function () {
   const LS_STRIKES_KEY = 'miss_nermeen_ip_strikes_v1';
   const LS_DEVICE_LOCK_KEY = 'miss_nermeen_ip_device_lock_v1';
+  const LS_V71_RECOVERY_KEY = 'miss_nermeen_v71_tamper_reset_done';
 
   const DEFAULT_SECURITY_CONFIG = {
     strictIpLock: true,
@@ -39,6 +40,8 @@
   let lastWatermarkDataUrl = '';
   let lastViolationStamp = {};
   let devToolsConsecutiveHits = 0;
+  let hasStaticAppGateAtInit = false;
+  let hasStaticGuestGateAtInit = false;
   let roamTimer = null;
   let clockTimer = null;
   let watchdogTimer = null;
@@ -1004,9 +1007,10 @@
       (desktopBaseline.innerH - innerH >= 220)
     );
 
-    const wideGap = (outerW > 0 && outerH > 0 && dpr === desktopBaseline.dpr) && (
-      (outerW - innerW > 380) ||
-      (outerH - innerH > 380)
+    const isNonFractionalDpr = Math.abs(dpr - Math.round(dpr)) < 0.05;
+    const wideGap = (outerW > 0 && outerH > 0 && dpr === desktopBaseline.dpr && isNonFractionalDpr) && (
+      (outerW - innerW > 460) ||
+      (outerH - innerH > 460)
     );
 
     return Boolean(suddenShrink || wideGap);
@@ -1052,7 +1056,7 @@
       document.body.classList.contains('ip-screen-blackout') ||
       document.body.classList.contains('ip-instant-curtain');
 
-    if (isBlockedByAppOnlyPolicy()) {
+    if (isBlockedByAppOnlyPolicy() && hasStaticAppGateAtInit) {
       if (!document.body.classList.contains('ip-app-gate-active')) {
         isInternalDomUpdate = true;
         try {
@@ -1077,7 +1081,7 @@
           tampered = true;
         }
       }
-    } else if (isBlockedByGuestGate()) {
+    } else if (isBlockedByGuestGate() && hasStaticGuestGateAtInit) {
       if (!document.body.classList.contains('ip-guest-gate-active')) {
         isInternalDomUpdate = true;
         try {
@@ -1720,6 +1724,8 @@
     const cfg = getConfig();
     const appGateBlocked = isBlockedByAppOnlyPolicy();
     const guestGateBlocked = !appGateBlocked && isBlockedByGuestGate();
+    const appGatePresent = Boolean(document.getElementById('mobile-app-required-gate'));
+    const guestGatePresent = Boolean(document.getElementById('guest-fullscreen-gate'));
     const apkUrl = String(cfg.androidAppDownloadUrl || './miss-nermeen-secure-app.apk').trim() || './miss-nermeen-secure-app.apk';
     const id = getIdentity();
 
@@ -1727,8 +1733,8 @@
     try {
       document.body.classList.toggle('ip-shield-active', !exempt && cfg.strictIpLock !== false);
       document.body.classList.toggle('content-protected', !exempt);
-      document.body.classList.toggle('ip-app-gate-active', appGateBlocked);
-      document.body.classList.toggle('ip-guest-gate-active', guestGateBlocked);
+      document.body.classList.toggle('ip-app-gate-active', appGateBlocked && appGatePresent);
+      document.body.classList.toggle('ip-guest-gate-active', guestGateBlocked && guestGatePresent);
 
       ['view-curriculum', 'view-pdfs', 'view-videos', 'view-exams'].forEach((secId) => {
         const el = document.getElementById(secId);
@@ -1822,6 +1828,27 @@
   function init(stateObj) {
     stateRef = stateObj;
     ensureSecurityState(stateRef);
+
+    hasStaticAppGateAtInit = Boolean(document.getElementById('mobile-app-required-gate'));
+    hasStaticGuestGateAtInit = Boolean(document.getElementById('guest-fullscreen-gate'));
+
+    // One-time auto-recovery from stale GUEST DOM_TAMPER locks triggered by mismatched/cached HTML
+    try {
+      if (localStorage.getItem(LS_V71_RECOVERY_KEY) !== '1') {
+        const devLock = getLocalDeviceLock();
+        if (devLock && devLock.code === 'GUEST' && String(devLock.reason || '').indexOf('DOM_TAMPER') !== -1) {
+          setLocalDeviceLock(null);
+          setStrikeCount('GUEST', 0);
+        } else if (
+          getStrikeCount('GUEST') > 0 &&
+          Array.isArray(stateRef.securityViolations) &&
+          stateRef.securityViolations.some((v) => v && v.type === 'DOM_TAMPER')
+        ) {
+          setStrikeCount('GUEST', 0);
+        }
+        localStorage.setItem(LS_V71_RECOVERY_KEY, '1');
+      }
+    } catch (e) {}
 
     if (!initialized) {
       initialized = true;
