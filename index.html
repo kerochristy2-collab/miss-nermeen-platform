@@ -51,10 +51,23 @@
             --surface-card: rgba(255, 255, 255, 0.96);
         }
         html {
+            font-size: 16px;
             scroll-behavior: smooth;
+        }
+        @media (max-width: 640px) {
+            html {
+                font-size: 15.5px;
+            }
+        }
+        .hidden {
+            display: none;
         }
         body {
             font-family: 'Cairo', 'Tajawal', sans-serif;
+            font-size: 1rem;
+            line-height: 1.65;
+            letter-spacing: 0;
+            text-rendering: optimizeLegibility;
             background-color: var(--surface-bg);
             color: #0f172a;
             overflow-x: hidden;
@@ -63,6 +76,44 @@
             background-attachment: fixed;
             transition: background 0.3s ease;
             -webkit-font-smoothing: antialiased;
+        }
+        /* Harmonious Balanced Arabic Typography Scale (clear, neither too small nor too large) */
+        body .text-\[10px\] { font-size: 0.75rem; line-height: 1.4; }
+        body .text-\[11px\] { font-size: 0.8125rem; line-height: 1.5; }
+        body .text-xs { font-size: 0.875rem; line-height: 1.6; }
+        body .text-sm { font-size: 0.9375rem; line-height: 1.65; }
+        body .text-base { font-size: 1.03125rem; line-height: 1.65; }
+        body .text-lg { font-size: 1.125rem; line-height: 1.45; }
+        body .text-xl { font-size: 1.25rem; line-height: 1.4; }
+        body .text-2xl { font-size: 1.4375rem; line-height: 1.35; }
+        body .text-3xl { font-size: 1.6875rem; line-height: 1.3; }
+        @media (min-width: 640px) {
+            body .sm\:text-xs { font-size: 0.875rem; line-height: 1.6; }
+            body .sm\:text-sm { font-size: 0.9375rem; line-height: 1.65; }
+            body .sm\:text-base { font-size: 1.03125rem; line-height: 1.65; }
+            body .sm\:text-lg { font-size: 1.125rem; line-height: 1.45; }
+            body .sm\:text-xl { font-size: 1.25rem; line-height: 1.4; }
+            body .sm\:text-2xl { font-size: 1.4375rem; line-height: 1.35; }
+            body .sm\:text-3xl { font-size: 1.6875rem; line-height: 1.3; }
+            body .sm\:text-4xl { font-size: 2.125rem; line-height: 1.2; }
+        }
+        #global-filters-section h2 {
+            font-size: clamp(1.45rem, 2.15vw, 1.9375rem);
+            line-height: 1.35;
+        }
+        header.sticky {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+            border-color: #6366f1;
+        }
+        .viewer-article, #quiz-body-container {
+            font-size: 0.98rem;
+            line-height: 1.8;
         }
         ::selection {
             background: rgba(217, 169, 78, 0.28);
@@ -334,7 +385,7 @@
                 <img src="./platform-logo.jpg" alt="MISS/ NERMEEN SAAD" class="w-20 h-20 rounded-2xl object-cover border-2 border-amber-400/60 shadow-xl">
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-600/20 border border-rose-400/40 text-rose-200 text-[11px] font-extrabold">
                     <i class="fa-solid fa-shield-halved text-amber-300"></i>
-                    <span>بوابة الدخول المحمية • درع الملكية الفكرية v7.1</span>
+                    <span>بوابة الدخول المحمية • درع الملكية الفكرية v7.2</span>
                 </span>
                 <h1 class="text-xl sm:text-2xl font-black text-[#f3d796]">منصة MISS/ NERMEEN SAAD</h1>
                 <p class="text-xs sm:text-sm text-slate-300 font-bold leading-relaxed">
@@ -685,11 +736,11 @@
                         <span class="tracking-wide">أكاديمية الثانوية العامة • الكيمياء والفيزياء</span>
                     </div>
 
-                    <h2 class="text-2xl sm:text-3xl lg:text-[38px] font-black text-white leading-[1.2] tracking-tight">
+                    <h2 class="text-2xl sm:text-[26px] lg:text-[31px] font-black text-white leading-[1.35] tracking-tight">
                         إتقان الكيمياء والفيزياء للثانوية العامة
                     </h2>
 
-                    <p class="text-slate-200/90 text-sm sm:text-[15px] leading-relaxed max-w-2xl font-medium">
+                    <p class="text-slate-100/95 text-sm sm:text-base leading-relaxed max-w-2xl font-medium">
                         منصة <strong class="text-[#f3d796] font-extrabold">MISS/ NERMEEN SAAD</strong> التعليمية المتكاملة للصف الأول والثاني والثالث الثانوي — شرح مبسط، مذكرات PDF منظمة، فيديوهات محمية، وامتحانات إلكترونية بتصحيح فوري ومتابعة لولي الأمر.
                     </p>
 
@@ -710,22 +761,22 @@
                     </div>
 
                     <!-- Clean Inline Live Stats Strip -->
-                    <div class="pt-3 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-xl">
-                        <div>
+                    <div class="pt-3 border-t border-white/15 grid grid-cols-2 sm:grid-cols-4 gap-2.5 max-w-2xl">
+                        <div class="bg-white/[0.05] rounded-xl px-3.5 py-2.5 border border-white/10">
                             <div id="hero-stat-curriculum" class="text-lg sm:text-xl font-black text-white tabular-nums">0</div>
-                            <div class="text-[11px] text-slate-300 font-semibold">مراجعة وقانون</div>
+                            <div class="text-[11px] text-slate-200 font-bold">مراجعة وقانون</div>
                         </div>
-                        <div class="sm:border-r sm:border-white/10 sm:pr-4">
+                        <div class="bg-white/[0.05] rounded-xl px-3.5 py-2.5 border border-white/10">
                             <div id="hero-stat-pdfs" class="text-lg sm:text-xl font-black text-[#f3d796] tabular-nums">0</div>
-                            <div class="text-[11px] text-slate-300 font-semibold">مذكرة PDF</div>
+                            <div class="text-[11px] text-slate-200 font-bold">مذكرة PDF</div>
                         </div>
-                        <div class="sm:border-r sm:border-white/10 sm:pr-4">
+                        <div class="bg-white/[0.05] rounded-xl px-3.5 py-2.5 border border-white/10">
                             <div id="hero-stat-videos" class="text-lg sm:text-xl font-black text-sky-300 tabular-nums">0</div>
-                            <div class="text-[11px] text-slate-300 font-semibold">فيديو شرح</div>
+                            <div class="text-[11px] text-slate-200 font-bold">فيديو شرح</div>
                         </div>
-                        <div class="sm:border-r sm:border-white/10 sm:pr-4">
+                        <div class="bg-white/[0.05] rounded-xl px-3.5 py-2.5 border border-white/10">
                             <div id="hero-stat-exams" class="text-lg sm:text-xl font-black text-emerald-300 tabular-nums">0</div>
-                            <div class="text-[11px] text-slate-300 font-semibold">امتحان إلكتروني</div>
+                            <div class="text-[11px] text-slate-200 font-bold">امتحان إلكتروني</div>
                         </div>
                     </div>
                 </div>
@@ -1168,6 +1219,7 @@
                                 <th class="py-3 px-3">الصف</th>
                                 <th class="py-3 px-3">المواد المصرح بها</th>
                                 <th class="py-3 px-3">حالة الاشتراك</th>
+                                <th class="py-3 px-3">الأجهزة المربوطة (منع المشاركة)</th>
                                 <th class="py-3 px-3 text-center">تحميل PDF</th>
                                 <th class="py-3 px-3 text-center">تحميل الفيديو</th>
                                 <th class="py-3 px-3 text-center rounded-tl-xl">حذف الحساب</th>
@@ -2505,6 +2557,28 @@
                             <input type="checkbox" id="sec-cfg-blockDesktop" class="w-4 h-4 accent-rose-600">
                             <span>قفل متصفحات الكمبيوتر أيضاً على الطلاب والزوار (قصر الدخول على تطبيق الأندرويد والأدمن فقط)</span>
                         </label>
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-emerald-50/80 border border-emerald-300 cursor-pointer">
+                            <input type="checkbox" id="sec-cfg-enforceDeviceBinding" class="w-4 h-4 accent-emerald-600">
+                            <span>منع مشاركة الحساب وربطه بأجهزة الطالب فقط (افتراضي: موبايل + كمبيوتر)</span>
+                        </label>
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-indigo-50/80 border border-indigo-200 cursor-pointer">
+                            <input type="checkbox" id="sec-cfg-singleActiveSession" class="w-4 h-4 accent-indigo-600">
+                            <span>منع الفتح المتزامن (طرد الجهاز الآخر فوراً عند فتح نفس الحساب)</span>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                        <div>
+                            <label for="sec-cfg-maxMobileDevices" class="block text-xs font-extrabold text-slate-700 mb-1">حد الموبايلات لكل طالب:</label>
+                            <input type="number" id="sec-cfg-maxMobileDevices" min="0" max="5" value="1" class="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-mono font-black">
+                        </div>
+                        <div>
+                            <label for="sec-cfg-maxDesktopDevices" class="block text-xs font-extrabold text-slate-700 mb-1">حد أجهزة الكمبيوتر/اللاب:</label>
+                            <input type="number" id="sec-cfg-maxDesktopDevices" min="0" max="5" value="1" class="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-mono font-black">
+                        </div>
+                        <div>
+                            <label for="sec-cfg-maxSwitches" class="block text-xs font-extrabold text-slate-700 mb-1">حد التبديل بين جهازين/ساعة:</label>
+                            <input type="number" id="sec-cfg-maxSwitches" min="2" max="20" value="4" class="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-mono font-black">
+                        </div>
                     </div>
                     <div class="pt-1">
                         <label for="sec-cfg-androidApkUrl" class="block text-xs font-extrabold text-slate-700 mb-1">رابط تحميل تطبيق الأندرويد المحمي (APK):</label>
@@ -2570,8 +2644,8 @@
                         <i class="fa-solid fa-circle-info"></i>
                         <span>ملاحظة تقنية هامة حول حماية المتصفح مقابل الحماية على مستوى النظام (OS/DRM):</span>
                     </div>
-                    <p>تم تفعيل أقصى درجات الحماية الممكنة داخل المتصفح والـ PWA (منع الكليك يمين، النسخ، السحب، الطباعة، الحفظ، اختصارات السكرين شوت، إيماءة الـ 3 أصابع، أدوات المطورين، واجهة تسجيل الشاشة وMediaRecorder وcaptureStream ووضع PiP، التعتيم الفوري 0ms عند فقدان التركيز، العلامة المائية المكثفة بكود الطالب، منع التصفح للزوار قبل تسجيل الدخول، والقفل التلقائي للحساب).</p>
-                    <p class="text-slate-400">أما برامج تسجيل الشاشة وأزرار اللقطة على مستوى نظام التشغيل (OS) فلا يستطيع متصفح Chrome/Safari منعها بمفرده؛ لذا تم تفعيل قفل متصفحات الموبايل بالكامل (للزوار والطلاب المسجلين معاً) وتوجيههم لتطبيق الأندرويد المحمي <code class="text-amber-200">FLAG_SECURE</code> المدمج في درع <code class="text-amber-200">v7.1</code> بحيث تصبح اللقطات والتسجيل سوداء تماماً على مستوى النظام (مع إعفاء الأدمن بالكامل).</p>
+                    <p>تم تفعيل أقصى درجات الحماية الممكنة داخل المتصفح والـ PWA (منع الكليك يمين، النسخ، السحب، الطباعة، الحفظ، اختصارات السكرين شوت، إيماءة الـ 3 أصابع، أدوات المطورين، واجهة تسجيل الشاشة وMediaRecorder وcaptureStream ووضع PiP، التعتيم الفوري 0ms عند فقدان التركيز، العلامة المائية المكثفة بكود الطالب، منع التصفح للزوار قبل تسجيل الدخول، ربط الحساب بجهاز موبايل + جهاز كمبيوتر بحد أقصى مع طرد الجلسة المتزامنة، والقفل التلقائي للحساب).</p>
+                    <p class="text-slate-400">أما برامج تسجيل الشاشة وأزرار اللقطة على مستوى نظام التشغيل (OS) فلا يستطيع متصفح Chrome/Safari منعها بمفرده؛ لذا تم تفعيل قفل متصفحات الموبايل بالكامل (للزوار والطلاب المسجلين معاً) وتوجيههم لتطبيق الأندرويد المحمي <code class="text-amber-200">FLAG_SECURE</code> المدمج في درع <code class="text-amber-200">v7.2</code> بحيث تصبح اللقطات والتسجيل سوداء تماماً على مستوى النظام (مع إعفاء الأدمن بالكامل).</p>
                 </div>
             </div>
         </div>
@@ -2589,7 +2663,7 @@
                 </div>
                 <div>
                     <p class="font-black text-white text-sm sm:text-base">منصة MISS/ NERMEEN SAAD التعليمية</p>
-                    <p class="text-xs text-slate-400 mt-0.5">الكيمياء والفيزياء • أولى وثانية وثالثة ثانوي • <span class="text-[#f3d796] font-mono font-bold">v7.1 • محمي بدرع الملكية الفكرية وتطبيق FLAG_SECURE</span></p>
+                    <p class="text-xs text-slate-400 mt-0.5">الكيمياء والفيزياء • أولى وثانية وثالثة ثانوي • <span class="text-[#f3d796] font-mono font-bold">v7.2 • محمي بدرع الملكية الفكرية ومنع مشاركة الحسابات</span></p>
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
@@ -3033,6 +3107,11 @@
                 requireStudentLoginForContent: true,
                 requireMobileAppForStudents: true,
                 blockDesktopBrowsersForStudents: false,
+                enforceDeviceBinding: true,
+                maxMobileDevicesPerStudent: 1,
+                maxDesktopDevicesPerStudent: 1,
+                enforceSingleActiveSession: true,
+                maxSessionSwitchesPerHour: 4,
                 androidAppDownloadUrl: './miss-nermeen-secure-app.apk',
                 watermarkOpacity: 0.24,
                 maxStrikesBeforeLock: 5,
@@ -3040,6 +3119,8 @@
             },
             securityViolations: [],
             lockedAccounts: {},
+            deviceBindings: {},
+            activeSessions: {},
             selectedSubPlan: 'monthly',
             tempReceiptImg: '',
             tempReceiptFile: null,
@@ -3770,6 +3851,31 @@
             showToast(`تم تحديث المواد المصرح بها للطالب (${st.name}) إلى: ${formatAllowedSubjectsArabic(allowed)}`, 'emerald');
         }
 
+        function updateStudentDevicePolicy(studentCode, policy) {
+            if (!state.isTeacherAuthenticated) return;
+            const codeUpper = String(studentCode || '').trim().toUpperCase();
+            if (window.PlatformSecurityShield && typeof window.PlatformSecurityShield.setStudentDevicePolicy === 'function') {
+                window.PlatformSecurityShield.setStudentDevicePolicy(state, codeUpper, policy);
+            }
+            renderSubscriptionsSection();
+            persistAdminState('تحديث سياسة عدد الأجهزة للطالب...');
+            const labelMap = { 'default': 'موبايل + كمبيوتر (2)', '1-any': 'جهاز واحد فقط (1)', '2-any': 'جهازان (أي نوع)' };
+            showToast(`تم تعديل حد الأجهزة للطالب (${codeUpper}) إلى: ${labelMap[policy] || policy}`, 'emerald');
+        }
+
+        function resetStudentDeviceBindings(studentCode) {
+            if (!state.isTeacherAuthenticated) return;
+            const codeUpper = String(studentCode || '').trim().toUpperCase();
+            const st = state.students.find(s => String(s.code).toUpperCase() === codeUpper);
+            if (window.PlatformSecurityShield && typeof window.PlatformSecurityShield.resetStudentDeviceBindings === 'function') {
+                window.PlatformSecurityShield.resetStudentDeviceBindings(state, codeUpper);
+            }
+            renderSubscriptionsSection();
+            renderSecurityCenterModal();
+            persistAdminState('فك ربط الأجهزة للطالب...');
+            showToast(`تم فك ربط الأجهزة وفك القفل للحساب (${st ? st.name : codeUpper}) — يمكنه الدخول الآن بجهاز جديد.`, 'emerald');
+        }
+
         // --- ADMIN DELETE ACCOUNT (Student + Linked Parent + Accounts) ---
         function deleteStudentAccountCompletely(studentCode) {
             if (!state.isTeacherAuthenticated) return;
@@ -3777,10 +3883,13 @@
             if (!st) return;
 
             const deletedName = st.name;
+            const codeUpper = String(studentCode || '').trim().toUpperCase();
             state.students = state.students.filter(s => s.code !== studentCode);
             state.accounts = state.accounts.filter(a => a.studentCode !== studentCode);
             state.regRequests = state.regRequests.filter(r => r.studentCode !== studentCode);
             state.passwordResets = state.passwordResets.filter(p => p.studentCode !== studentCode);
+            if (state.deviceBindings && state.deviceBindings[codeUpper]) delete state.deviceBindings[codeUpper];
+            if (state.activeSessions && state.activeSessions[codeUpper]) delete state.activeSessions[codeUpper];
 
             if (state.activeStudentCode === studentCode) {
                 state.activeStudentCode = state.students.length > 0 ? state.students[0].code : '';
@@ -3868,7 +3977,7 @@
             const tbody = document.getElementById('accounts-permissions-tbody');
             if (tbody) {
                 if (state.students.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-500 font-bold">لا توجد حسابات مسجلة حالياً.</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-500 font-bold">لا توجد حسابات مسجلة حالياً.</td></tr>`;
                     return;
                 }
                 tbody.innerHTML = state.students.map(st => {
@@ -3876,6 +3985,18 @@
                         ? (st.subscriptionPlan === 'annual' ? 'مشترك (سنوي)' : st.subscriptionPlan === 'monthly' ? 'مشترك (شهري)' : 'مشترك')
                         : 'غير مشترك';
                     const subjChoice = subjectsArrayToChoice(st.allowedSubjects);
+                    const codeUpper = String(st.code || '').toUpperCase();
+                    const binding = (state.deviceBindings && state.deviceBindings[codeUpper]) || { devices: [], policy: 'default' };
+                    const devs = Array.isArray(binding.devices) ? binding.devices : [];
+                    const devPolicy = binding.policy || 'default';
+                    const devChipsHtml = devs.length > 0
+                        ? devs.map(d => `
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-800 text-[11px] font-bold">
+                                <i class="fa-solid ${d.slot === 'mobile' ? 'fa-mobile-screen-button text-emerald-600' : 'fa-laptop text-indigo-600'}"></i>
+                                <span>${escapeSecurityHtml(d.label || d.deviceId)}</span>
+                            </span>
+                        `).join('')
+                        : `<span class="text-[11px] text-slate-400 font-semibold">لم يسجل دخول بعد</span>`;
                     return `
                     <tr class="hover:bg-slate-50 transition">
                         <td class="py-3 px-3 font-mono font-black text-indigo-700">${st.code}</td>
@@ -3897,6 +4018,21 @@
                             }">
                                 ${st.isSubscribed ? `<i class="fa-solid fa-crown ml-1 text-amber-500"></i>${subLabel}` : '<i class="fa-solid fa-lock ml-1"></i>غير مشترك'}
                             </button>
+                        </td>
+                        <td class="py-3 px-3 min-w-[220px]">
+                            <div class="space-y-1.5">
+                                <div class="flex flex-wrap gap-1">${devChipsHtml}</div>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <select onchange="updateStudentDevicePolicy('${st.code}', this.value)" class="px-2 py-1 rounded-lg text-[11px] font-bold border border-slate-200 bg-white text-slate-800">
+                                        <option value="default" ${devPolicy === 'default' ? 'selected' : ''}>موبايل + كمبيوتر (2)</option>
+                                        <option value="1-any" ${devPolicy === '1-any' ? 'selected' : ''}>جهاز واحد فقط (1)</option>
+                                        <option value="2-any" ${devPolicy === '2-any' ? 'selected' : ''}>جهازان (أي نوع)</option>
+                                    </select>
+                                    <button type="button" onclick="resetStudentDeviceBindings('${st.code}')" title="فك ربط الأجهزة والسماح بجهاز جديد" class="px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-[11px] font-extrabold transition">
+                                        <i class="fa-solid fa-rotate ml-1"></i>فك الربط (${devs.length})
+                                    </button>
+                                </div>
+                            </div>
                         </td>
                         <td class="py-3 px-3 text-center">
                             <button type="button" onclick="toggleAccountPdfDownload('${st.code}')" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold transition shadow-sm ${
@@ -4798,6 +4934,13 @@
             }
 
             const activatedAcc = ensureStudentAndParentLinked(req);
+            if (activatedAcc && activatedAcc.role === 'student' && window.PlatformSecurityShield && typeof window.PlatformSecurityShield.authorizeAndBindStudentDevice === 'function') {
+                const bindRes = window.PlatformSecurityShield.authorizeAndBindStudentDevice(state, activatedAcc);
+                if (bindRes && bindRes.allowed === false) {
+                    showToast(bindRes.message || 'تعذر تفعيل الحساب على هذا الجهاز.', 'rose');
+                    return;
+                }
+            }
             const linkedSt = state.students.find(s => s.code.toUpperCase() === req.studentCode.toUpperCase());
             state.activeStudentCode = req.studentCode;
 
@@ -4844,6 +4987,17 @@
             if (!found) {
                 showToast('اسم المستخدم أو كلمة المرور غير صحيحة!', 'rose');
                 return;
+            }
+
+            if (found.role === 'student' && window.PlatformSecurityShield && typeof window.PlatformSecurityShield.authorizeAndBindStudentDevice === 'function') {
+                const authRes = window.PlatformSecurityShield.authorizeAndBindStudentDevice(state, found);
+                if (authRes && authRes.allowed === false) {
+                    showToast(authRes.message || 'هذا الحساب مربوط بجهاز آخر.', 'rose');
+                    return;
+                }
+                if (authRes && authRes.kickedOtherDevice) {
+                    showToast(`تم تسجيل الدخول بنجاح — وسيتم تسجيل خروج جلستك السابقة على (${authRes.kickedOtherDevice}) تلقائياً.`, 'amber');
+                }
             }
 
             closeModal('modal-auth');
@@ -7722,10 +7876,19 @@
             setChk('sec-cfg-requireLogin', cfg.requireStudentLoginForContent !== false);
             setChk('sec-cfg-requireMobileApp', cfg.requireMobileAppForStudents !== false);
             setChk('sec-cfg-blockDesktop', cfg.blockDesktopBrowsersForStudents === true);
+            setChk('sec-cfg-enforceDeviceBinding', cfg.enforceDeviceBinding !== false);
+            setChk('sec-cfg-singleActiveSession', cfg.enforceSingleActiveSession !== false);
             setChk('sec-cfg-exemptAdmin', cfg.exemptTeacherAdmin);
 
             const apkInp = document.getElementById('sec-cfg-androidApkUrl');
             if (apkInp) apkInp.value = String(cfg.androidAppDownloadUrl || './miss-nermeen-secure-app.apk');
+
+            const maxMobEl = document.getElementById('sec-cfg-maxMobileDevices');
+            if (maxMobEl) maxMobEl.value = Number(cfg.maxMobileDevicesPerStudent != null ? cfg.maxMobileDevicesPerStudent : 1);
+            const maxDeskEl = document.getElementById('sec-cfg-maxDesktopDevices');
+            if (maxDeskEl) maxDeskEl.value = Number(cfg.maxDesktopDevicesPerStudent != null ? cfg.maxDesktopDevicesPerStudent : 1);
+            const maxSwitchEl = document.getElementById('sec-cfg-maxSwitches');
+            if (maxSwitchEl) maxSwitchEl.value = Number(cfg.maxSessionSwitchesPerHour || 4);
 
             const maxEl = document.getElementById('sec-cfg-maxStrikes');
             if (maxEl) maxEl.value = Number(cfg.maxStrikesBeforeLock || 5);
@@ -7810,6 +7973,9 @@
                 return el ? Boolean(el.checked) : true;
             };
             const maxStrikesRaw = parseInt((document.getElementById('sec-cfg-maxStrikes') || {}).value || '5', 10);
+            const maxMobRaw = parseInt((document.getElementById('sec-cfg-maxMobileDevices') || {}).value || '1', 10);
+            const maxDeskRaw = parseInt((document.getElementById('sec-cfg-maxDesktopDevices') || {}).value || '1', 10);
+            const maxSwitchRaw = parseInt((document.getElementById('sec-cfg-maxSwitches') || {}).value || '4', 10);
             const apkUrlVal = String(document.getElementById('sec-cfg-androidApkUrl')?.value || '').trim() || './miss-nermeen-secure-app.apk';
             state.securityConfig = {
                 ...(state.securityConfig || {}),
@@ -7822,6 +7988,11 @@
                 requireStudentLoginForContent: getChk('sec-cfg-requireLogin'),
                 requireMobileAppForStudents: getChk('sec-cfg-requireMobileApp'),
                 blockDesktopBrowsersForStudents: Boolean(document.getElementById('sec-cfg-blockDesktop')?.checked),
+                enforceDeviceBinding: getChk('sec-cfg-enforceDeviceBinding'),
+                enforceSingleActiveSession: getChk('sec-cfg-singleActiveSession'),
+                maxMobileDevicesPerStudent: Math.min(5, Math.max(0, isNaN(maxMobRaw) ? 1 : maxMobRaw)),
+                maxDesktopDevicesPerStudent: Math.min(5, Math.max(0, isNaN(maxDeskRaw) ? 1 : maxDeskRaw)),
+                maxSessionSwitchesPerHour: Math.min(20, Math.max(2, isNaN(maxSwitchRaw) ? 4 : maxSwitchRaw)),
                 androidAppDownloadUrl: apkUrlVal,
                 exemptTeacherAdmin: getChk('sec-cfg-exemptAdmin'),
                 maxStrikesBeforeLock: Math.min(25, Math.max(1, isNaN(maxStrikesRaw) ? 5 : maxStrikesRaw))
@@ -7905,7 +8076,34 @@
             setCount('hero-stat-exams', Array.isArray(state.exams) ? state.exams.filter(i => canCurrentUserAccessItem(i.grade, i.subject)).length : 0);
         }
 
+        let isEnforcingSessionKick = false;
+        function enforceActiveStudentSessionCheck() {
+            if (isEnforcingSessionKick || !window.PlatformSecurityShield || typeof window.PlatformSecurityShield.checkActiveStudentSessionIntegrity !== 'function') {
+                return false;
+            }
+            if (state.role !== 'student' || !state.currentUser || !state.currentUser.studentCode) {
+                return false;
+            }
+            const check = window.PlatformSecurityShield.checkActiveStudentSessionIntegrity(state);
+            if (check && check.valid === false) {
+                isEnforcingSessionKick = true;
+                try {
+                    ['modal-content-viewer', 'modal-pdf-viewer', 'modal-video-player', 'modal-quiz-engine', 'modal-submit-pdf-exam'].forEach(mId => {
+                        closeModal(mId);
+                    });
+                    window.PlatformSecurityShield.clearLocalSessionRecord();
+                    setRole('student', cloneData(GUEST_USER_OBJ));
+                    showToast(check.message || 'تم تسجيل خروجك لحماية الحساب من المشاركة.', 'rose');
+                } finally {
+                    isEnforcingSessionKick = false;
+                }
+                return true;
+            }
+            return false;
+        }
+
         function renderAll() {
+            if (enforceActiveStudentSessionCheck()) return;
             applyRolePermissions();
             syncGlobalContentProtection();
             enforceStudentAccessFilters();
@@ -7941,7 +8139,8 @@
             openSubscriptionModal, selectSubscriptionPlan, previewInstaPayReceiptFile, handleSubmitInstaPayReceipt,
             activateFreeTrialForAll, disableFreeTrialForAll, saveInstaPaySettings,
             approveInstaPayReceipt, rejectInstaPayReceipt, toggleAccountSubscription,
-            toggleAccountPdfDownload, toggleAccountVideoDownload, updateStudentAllowedSubjects, deleteStudentAccountCompletely,
+            toggleAccountPdfDownload, toggleAccountVideoDownload, updateStudentAllowedSubjects,
+            updateStudentDevicePolicy, resetStudentDeviceBindings, deleteStudentAccountCompletely,
             handleRequestPasswordReset, handleApplyPasswordReset, deletePasswordResetCode,
             openBrandingModal, previewBrandLogoFile, previewBrandLogoUrl, previewBrandBgFile,
             previewBrandBgUrl, applyPresetGradient, resetLogoToDefault, resetBackgroundToDefault,
@@ -7962,6 +8161,7 @@
             handleSaveNewExam, selectStudentReport, searchStudentReport, sendParentTeacherMessage,
             openAddStudentModal, openEditStudentModal, handleSaveStudent, closeModal,
             onCloudHydrated: () => {
+                if (enforceActiveStudentSessionCheck()) return;
                 if (purgeLegacyDemoAccounts(false) || (state.role === 'student' && state.currentUser && state.currentUser.studentCode)) {
                     renderAll();
                 } else if (window.PlatformSecurityShield) {

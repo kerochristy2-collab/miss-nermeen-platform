@@ -1,19 +1,21 @@
 /**
  * Platform Intellectual Property & Anti-Capture Security Shield
- * منصة MISS/ NERMEEN SAAD — درع حماية الملكية الفكرية الشامل (v7.1)
+ * منصة MISS/ NERMEEN SAAD — درع حماية الملكية الفكرية الشامل (v7.2)
  *
  * Layers:
  * 1. Global & Stage-scoped dynamic forensic watermarks (dense tiled diagonal canvas + roaming live badge)
  * 2. 0ms Instant Blackout Privacy Curtain on PrintScreen, Meta+Shift hotkey, 3-finger touch, focus loss, DevTools, Print, or Screen Capture APIs
  * 3. Protected Fullscreen Stage Wrapper (prevents raw video/iframe fullscreen that drops watermarks)
  * 4. Keyboard, Mouse, Touch, Clipboard, Print, PiP, AirPlay, MediaRecorder & captureStream lockdown
- * 5. DOM Tamper Watchdog (MutationObserver + periodic integrity verification)
+ * 5. DOM Tamper Watchdog + Option 2 Anti-Account-Sharing (1 Mobile + 1 Desktop + Single Active Session)
  * 6. Native Android FLAG_SECURE App-Only Gate + Guest Fullscreen Login Gate + Strike auto-lockout
  */
 (function () {
   const LS_STRIKES_KEY = 'miss_nermeen_ip_strikes_v1';
   const LS_DEVICE_LOCK_KEY = 'miss_nermeen_ip_device_lock_v1';
   const LS_V71_RECOVERY_KEY = 'miss_nermeen_v71_tamper_reset_done';
+  const LS_LOCAL_DEVICE_ID_KEY = 'miss_nermeen_local_device_id_v1';
+  const LS_LOCAL_SESSION_KEY = 'miss_nermeen_local_session_v1';
 
   const DEFAULT_SECURITY_CONFIG = {
     strictIpLock: true,
@@ -26,6 +28,11 @@
     requireMobileAppForStudents: true,
     blockDesktopBrowsersForStudents: false,
     androidAppDownloadUrl: './miss-nermeen-secure-app.apk',
+    enforceDeviceBinding: true,
+    maxMobileDevicesPerStudent: 1,
+    maxDesktopDevicesPerStudent: 1,
+    enforceSingleActiveSession: true,
+    maxSessionSwitchesPerHour: 4,
     watermarkOpacity: 0.24,
     maxStrikesBeforeLock: 5,
     exemptTeacherAdmin: true
@@ -82,6 +89,12 @@
     }
     if (!stateObj.lockedAccounts || typeof stateObj.lockedAccounts !== 'object' || Array.isArray(stateObj.lockedAccounts)) {
       stateObj.lockedAccounts = {};
+    }
+    if (!stateObj.deviceBindings || typeof stateObj.deviceBindings !== 'object' || Array.isArray(stateObj.deviceBindings)) {
+      stateObj.deviceBindings = {};
+    }
+    if (!stateObj.activeSessions || typeof stateObj.activeSessions !== 'object' || Array.isArray(stateObj.activeSessions)) {
+      stateObj.activeSessions = {};
     }
   }
 
@@ -253,6 +266,391 @@
     if (/macintosh|mac os/i.test(ua)) return 'Mac';
     if (/linux/i.test(ua)) return 'Linux';
     return 'Browser';
+  }
+
+  function getBrowserShortName() {
+    const ua = navigator.userAgent || '';
+    if (/edg\//i.test(ua)) return 'Edge';
+    if (/opr\/|opera/i.test(ua)) return 'Opera';
+    if (/firefox/i.test(ua)) return 'Firefox';
+    if (/chrome|crios/i.test(ua)) return 'Chrome';
+    if (/safari/i.test(ua)) return 'Safari';
+    return 'Browser';
+  }
+
+  function getCurrentDeviceDescriptor() {
+    try {
+      if (
+        window.AndroidSecurityBridge &&
+        typeof window.AndroidSecurityBridge.getHardwareDeviceId === 'function'
+      ) {
+        const hwId = String(window.AndroidSecurityBridge.getHardwareDeviceId() || '').trim();
+        if (hwId) {
+          let modelName = 'Android';
+          if (typeof window.AndroidSecurityBridge.getDeviceModel === 'function') {
+            const rawModel = String(window.AndroidSecurityBridge.getDeviceModel() || '').trim();
+            if (rawModel) modelName = rawModel;
+          }
+          return {
+            deviceId: hwId,
+            slot: 'mobile',
+            label: `${modelName} (تطبيق أندرويد)`,
+            uaShort: modelName
+          };
+        }
+      }
+    } catch (e) {}
+
+    let webId = '';
+    try {
+      webId = String(localStorage.getItem(LS_LOCAL_DEVICE_ID_KEY) || '').trim();
+      if (!webId) {
+        webId = `WEB-${Date.now().toString(36).toUpperCase().slice(-4)}${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
+        localStorage.setItem(LS_LOCAL_DEVICE_ID_KEY, webId);
+      }
+    } catch (e) {
+      webId = `WEB-${sessionStamp}`;
+    }
+
+    const slot = isMobileOrTabletBrowser() ? 'mobile' : 'desktop';
+    const label = isInsideSecureNativeApp()
+      ? `${getDeviceSummary()} (تطبيق أندرويد)`
+      : `${getDeviceSummary()} • ${getBrowserShortName()}`;
+
+    return {
+      deviceId: webId,
+      slot,
+      label,
+      uaShort: getDeviceSummary()
+    };
+  }
+
+  function getLocalSessionRecord() {
+    try {
+      const raw = localStorage.getItem(LS_LOCAL_SESSION_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return (parsed && typeof parsed === 'object' && parsed.sessionToken) ? parsed : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function setLocalSessionRecord(rec) {
+    try {
+      if (rec && rec.sessionToken) {
+        localStorage.setItem(LS_LOCAL_SESSION_KEY, JSON.stringify(rec));
+      } else {
+        localStorage.removeItem(LS_LOCAL_SESSION_KEY);
+      }
+    } catch (e) {}
+  }
+
+  function clearLocalSessionRecord() {
+    setLocalSessionRecord(null);
+  }
+
+  function appendAntiShareViolation(stObj, typeCode, typeLabel, studentCode, studentName, role, contentTitle, deviceLabel) {
+    ensureSecurityState(stObj);
+    const now = Date.now();
+    const vio = {
+      id: `vio-${now}-${Math.random().toString(36).slice(2, 6)}`,
+      studentCode: String(studentCode || 'GUEST').toUpperCase(),
+      studentName: studentName || 'طالب',
+      role: role || 'student',
+      type: typeCode,
+      typeLabel: typeLabel || typeCode,
+      contentTitle: contentTitle || 'تسجيل الدخول',
+      timestamp: now,
+      device: deviceLabel || getDeviceSummary(),
+      hardStrike: false
+    };
+    stObj.securityViolations.unshift(vio);
+    if (stObj.securityViolations.length > 150) {
+      stObj.securityViolations = stObj.securityViolations.slice(0, 150);
+    }
+    updateAdminViolationsBadge();
+    return vio;
+  }
+
+  function authorizeAndBindStudentDevice(stateObj, studentAcc) {
+    const stObj = stateObj || stateRef;
+    if (!stObj) return { allowed: true, exempt: true };
+    ensureSecurityState(stObj);
+
+    if (!studentAcc || studentAcc.role !== 'student' || !studentAcc.studentCode) {
+      return { allowed: true, exempt: true };
+    }
+
+    const codeUpper = String(studentAcc.studentCode).trim().toUpperCase();
+    const stuName = studentAcc.cleanName || studentAcc.name || codeUpper;
+    const cfg = stObj.securityConfig || DEFAULT_SECURITY_CONFIG;
+    const now = Date.now();
+    const currentDev = getCurrentDeviceDescriptor();
+
+    if (stObj.lockedAccounts[codeUpper]) {
+      return {
+        allowed: false,
+        reason: 'ACCOUNT_LOCKED',
+        message: 'هذا الحساب مقفول حالياً بسبب مخالفات الأمان أو محاولات مشاركة الحساب. يرجى التواصل مع الأدمن لإعادة التفعيل.'
+      };
+    }
+
+    if (!stObj.deviceBindings[codeUpper] || typeof stObj.deviceBindings[codeUpper] !== 'object') {
+      stObj.deviceBindings[codeUpper] = {
+        devices: [],
+        policy: 'default',
+        failedDeviceAttempts: 0,
+        lastResetAt: 0
+      };
+    }
+    const binding = stObj.deviceBindings[codeUpper];
+    if (!Array.isArray(binding.devices)) binding.devices = [];
+
+    if (cfg.enforceDeviceBinding !== false) {
+      const existingDev = binding.devices.find((d) => d && d.deviceId === currentDev.deviceId);
+      if (!existingDev) {
+        const policy = binding.policy || 'default';
+        const mobCount = binding.devices.filter((d) => d && d.slot === 'mobile').length;
+        const deskCount = binding.devices.filter((d) => d && d.slot === 'desktop').length;
+        const maxMob = Math.max(0, Number(cfg.maxMobileDevicesPerStudent != null ? cfg.maxMobileDevicesPerStudent : 1));
+        const maxDesk = Math.max(0, Number(cfg.maxDesktopDevicesPerStudent != null ? cfg.maxDesktopDevicesPerStudent : 1));
+
+        let rejectReason = '';
+        if (policy === '1-any') {
+          if (binding.devices.length >= 1) rejectReason = 'TOTAL_LIMIT';
+        } else if (policy === '2-any') {
+          if (binding.devices.length >= 2) rejectReason = 'TOTAL_LIMIT';
+        } else {
+          if (currentDev.slot === 'mobile' && mobCount >= maxMob) rejectReason = 'MOBILE_LIMIT';
+          else if (currentDev.slot === 'desktop' && deskCount >= maxDesk) rejectReason = 'DESKTOP_LIMIT';
+        }
+
+        if (rejectReason) {
+          binding.failedDeviceAttempts = Number(binding.failedDeviceAttempts || 0) + 1;
+          const boundNames = binding.devices.map((d) => d.label || d.deviceId).join(' ، ');
+          const vio = appendAntiShareViolation(
+            stObj,
+            'ACCOUNT_SHARING_DEVICE_LIMIT',
+            'محاولة فتح الحساب من جهاز إضافي غير مصرح به',
+            codeUpper,
+            stuName,
+            'student',
+            `${currentDev.label} (المربوط حالياً: ${boundNames || 'غير محدد'})`,
+            currentDev.label
+          );
+
+          let lockEntry = null;
+          if (binding.failedDeviceAttempts >= 3) {
+            lockEntry = {
+              studentCode: codeUpper,
+              studentName: stuName,
+              lockedAt: now,
+              strikes: binding.failedDeviceAttempts,
+              reason: `ACCOUNT_SHARING_DEVICE_LIMIT (${currentDev.label})`
+            };
+            stObj.lockedAccounts[codeUpper] = lockEntry;
+          }
+
+          if (window.CloudSync && typeof window.CloudSync.syncDeviceSessionToCloud === 'function') {
+            window.CloudSync.syncDeviceSessionToCloud(stObj, codeUpper, binding, undefined, vio, lockEntry);
+          }
+
+          let msg = `تم بلوغ الحد الأقصى للأجهزة المسموح بها لهذا الحساب (${boundNames}). تواصل مع الأدمن إذا كنت تحتاج لتغيير جهازك.`;
+          if (rejectReason === 'MOBILE_LIMIT') {
+            msg = `عذراً، هذا الحساب مربوط بالفعل بهاتف آخر (${boundNames}). يُسمح بهاتف واحد فقط + جهاز كمبيوتر واحد منعاً لمشاركة الاشتراكات — إذا غيّرت هاتفك اطلب من الأدمن "فك ربط الأجهزة".`;
+          } else if (rejectReason === 'DESKTOP_LIMIT') {
+            msg = `عذراً، هذا الحساب مربوط بالفعل بجهاز كمبيوتر/لابتوب آخر (${boundNames}). يُسمح بكمبيوتر واحد + هاتف واحد فقط منعاً لمشاركة الاشتراكات — لو احتجت تغيير الجهاز تواصل مع الأدمن.`;
+          }
+          if (lockEntry) {
+            msg += ' (تم إيقاف الحساب مؤقتاً لتكرار المحاولة).';
+          }
+          return {
+            allowed: false,
+            reason: rejectReason,
+            message: msg,
+            boundDevices: binding.devices
+          };
+        }
+
+        binding.devices.push({
+          deviceId: currentDev.deviceId,
+          slot: currentDev.slot,
+          label: currentDev.label,
+          boundAt: now,
+          lastSeenAt: now
+        });
+        binding.failedDeviceAttempts = 0;
+      } else {
+        existingDev.label = currentDev.label;
+        existingDev.lastSeenAt = now;
+        binding.failedDeviceAttempts = 0;
+      }
+    }
+
+    const prevSess = stObj.activeSessions[codeUpper];
+    let switchTimestamps = (prevSess && Array.isArray(prevSess.switchTimestamps))
+      ? prevSess.switchTimestamps.filter((ts) => (now - Number(ts || 0)) < 3600000)
+      : [];
+    let kickedOtherDevice = '';
+
+    if (cfg.enforceSingleActiveSession !== false && prevSess && prevSess.deviceId && prevSess.deviceId !== currentDev.deviceId) {
+      kickedOtherDevice = prevSess.deviceLabel || prevSess.deviceId;
+      switchTimestamps.push(now);
+      const maxSwitches = Math.max(2, Number(cfg.maxSessionSwitchesPerHour || 4));
+      if (switchTimestamps.length > maxSwitches) {
+        const vioSwitch = appendAntiShareViolation(
+          stObj,
+          'ACCOUNT_SHARING_SWITCH_ABUSE',
+          `تبديل سريع متكرر بين الأجهزة (${switchTimestamps.length}/${maxSwitches} خلال ساعة)`,
+          codeUpper,
+          stuName,
+          'student',
+          `${kickedOtherDevice} -> ${currentDev.label}`,
+          currentDev.label
+        );
+        const lockEntry = {
+          studentCode: codeUpper,
+          studentName: stuName,
+          lockedAt: now,
+          strikes: switchTimestamps.length,
+          reason: `ACCOUNT_SHARING_SWITCH_ABUSE (${switchTimestamps.length}/hr)`
+        };
+        stObj.lockedAccounts[codeUpper] = lockEntry;
+        if (window.CloudSync && typeof window.CloudSync.syncDeviceSessionToCloud === 'function') {
+          window.CloudSync.syncDeviceSessionToCloud(stObj, codeUpper, binding, null, vioSwitch, lockEntry);
+        }
+        return {
+          allowed: false,
+          reason: 'SWITCH_ABUSE',
+          message: 'تم إيقاف الحساب مؤقتاً للاشتباه في مشاركة الاشتراك بسبب التبديل المتكرر بين جهازين خلال وقت قصير. يرجى مراجعة الأدمن.'
+        };
+      }
+    }
+
+    const sessionToken = `SES-${now.toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const nextSess = {
+      sessionToken,
+      deviceId: currentDev.deviceId,
+      deviceLabel: currentDev.label,
+      slot: currentDev.slot,
+      issuedAt: now,
+      lastActiveAt: now,
+      switchTimestamps
+    };
+    stObj.activeSessions[codeUpper] = nextSess;
+    setLocalSessionRecord({
+      studentCode: codeUpper,
+      deviceId: currentDev.deviceId,
+      sessionToken,
+      issuedAt: now
+    });
+
+    if (window.CloudSync && typeof window.CloudSync.syncDeviceSessionToCloud === 'function') {
+      window.CloudSync.syncDeviceSessionToCloud(stObj, codeUpper, binding, nextSess, null, null);
+    }
+
+    return {
+      allowed: true,
+      device: currentDev,
+      sessionToken,
+      kickedOtherDevice
+    };
+  }
+
+  function checkActiveStudentSessionIntegrity(stateObj) {
+    const stObj = stateObj || stateRef;
+    if (!stObj || isAdminExempt()) return { valid: true };
+    if (stObj.role !== 'student' || !stObj.currentUser || !stObj.currentUser.studentCode) {
+      return { valid: true };
+    }
+    ensureSecurityState(stObj);
+
+    const cfg = stObj.securityConfig || DEFAULT_SECURITY_CONFIG;
+    const codeUpper = String(stObj.currentUser.studentCode).trim().toUpperCase();
+    const localSess = getLocalSessionRecord();
+    const binding = stObj.deviceBindings[codeUpper];
+    const remoteSess = stObj.activeSessions[codeUpper];
+    const currentDev = getCurrentDeviceDescriptor();
+
+    if (binding && binding.lastResetAt && localSess && Number(localSess.issuedAt || 0) < Number(binding.lastResetAt)) {
+      return {
+        valid: false,
+        reason: 'DEVICE_UNBOUND',
+        message: 'تم فك ربط أجهزتك من قِبل الأدمن. يرجى إعادة تسجيل الدخول من جديد.'
+      };
+    }
+
+    if (
+      cfg.enforceDeviceBinding !== false &&
+      binding &&
+      Array.isArray(binding.devices) &&
+      binding.devices.length > 0 &&
+      !binding.devices.some((d) => d && d.deviceId === currentDev.deviceId)
+    ) {
+      return {
+        valid: false,
+        reason: 'DEVICE_UNBOUND',
+        message: 'هذا الجهاز غير مسجل ضمن الأجهزة المصرح بها للحساب. يرجى إعادة تسجيل الدخول.'
+      };
+    }
+
+    if (cfg.enforceSingleActiveSession !== false && remoteSess && remoteSess.sessionToken) {
+      if (!localSess || localSess.studentCode !== codeUpper || localSess.sessionToken !== remoteSess.sessionToken) {
+        return {
+          valid: false,
+          reason: 'CONCURRENT_SESSION_KICK',
+          message: `تم تسجيل خروجك تلقائياً لأن الحساب فُتح على جهازك الآخر (${remoteSess.deviceLabel || 'جهاز آخر'}) — يُسمح بجلسة واحدة نشطة فقط في نفس الوقت.`
+        };
+      }
+    }
+
+    return { valid: true };
+  }
+
+  function resetStudentDeviceBindings(stateObj, studentCode) {
+    const stObj = stateObj || stateRef;
+    if (!stObj) return;
+    ensureSecurityState(stObj);
+    const codeUpper = String(studentCode || '').trim().toUpperCase();
+    if (!codeUpper) return;
+    const prevPolicy = (stObj.deviceBindings[codeUpper] && stObj.deviceBindings[codeUpper].policy) || 'default';
+    stObj.deviceBindings[codeUpper] = {
+      devices: [],
+      policy: prevPolicy,
+      failedDeviceAttempts: 0,
+      lastResetAt: Date.now()
+    };
+    if (stObj.activeSessions && stObj.activeSessions[codeUpper]) {
+      delete stObj.activeSessions[codeUpper];
+    }
+    const lockRec = stObj.lockedAccounts && stObj.lockedAccounts[codeUpper];
+    if (lockRec && String(lockRec.reason || '').indexOf('ACCOUNT_SHARING') !== -1) {
+      delete stObj.lockedAccounts[codeUpper];
+    }
+    const localSess = getLocalSessionRecord();
+    if (localSess && localSess.studentCode === codeUpper) {
+      clearLocalSessionRecord();
+    }
+    updateAdminViolationsBadge();
+  }
+
+  function setStudentDevicePolicy(stateObj, studentCode, policy) {
+    const stObj = stateObj || stateRef;
+    if (!stObj) return;
+    ensureSecurityState(stObj);
+    const codeUpper = String(studentCode || '').trim().toUpperCase();
+    if (!codeUpper) return;
+    const validPolicy = ['default', '1-any', '2-any'].includes(policy) ? policy : 'default';
+    if (!stObj.deviceBindings[codeUpper] || typeof stObj.deviceBindings[codeUpper] !== 'object') {
+      stObj.deviceBindings[codeUpper] = {
+        devices: [],
+        policy: validPolicy,
+        failedDeviceAttempts: 0,
+        lastResetAt: 0
+      };
+    } else {
+      stObj.deviceBindings[codeUpper].policy = validPolicy;
+    }
   }
 
   function getCurrentActiveContentTitle() {
@@ -1872,6 +2270,12 @@
     isBlockedByAppOnlyPolicy,
     isBlockedByGuestGate,
     isCurrentAccountLocked,
+    getCurrentDeviceDescriptor,
+    authorizeAndBindStudentDevice,
+    checkActiveStudentSessionIntegrity,
+    clearLocalSessionRecord,
+    resetStudentDeviceBindings,
+    setStudentDevicePolicy,
     attachStageWatermark,
     detachStageWatermark,
     toggleProtectedFullscreen,
