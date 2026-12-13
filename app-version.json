@@ -1,0 +1,11 @@
+{
+  "latestVersionCode": 4,
+  "latestVersionName": "1.0.3",
+  "minSupportedVersionCode": 4,
+  "minSupportedVersionName": "1.0.3",
+  "apkUrl": "https://kerochristy2-collab.github.io/miss-nermeen-platform/miss-nermeen-secure-app.apk",
+  "externalFallbackApkUrl": "https://github.com/kerochristy2-collab/miss-nermeen-platform/raw/main/miss-nermeen-secure-app.apk",
+  "forceUpdate": true,
+  "webVersion": "7.3",
+  "releaseNotes": "تفعيل التحديث المباشر على نفس النسخة داخل التطبيق بدون إعادة تحميل، وإيقاف الإصدارات القديمة تلقائياً لحين التحديث."
+}

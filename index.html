@@ -286,16 +286,26 @@
             display: none;
             z-index: 9200;
         }
-        body.ip-app-gate-active #mobile-app-required-gate {
+        #app-update-required-gate {
+            display: none;
+            z-index: 9300;
+        }
+        body.ip-update-gate-active #app-update-required-gate {
             display: flex !important;
         }
-        body.ip-app-gate-active > *:not(#mobile-app-required-gate):not(#modal-teacher-auth):not(#toast-container):not(#ip-blackout-shield):not(#ip-global-watermark-layer):not(#ip-roaming-watermark):not(script):not(style) {
+        body.ip-update-gate-active > *:not(#app-update-required-gate):not(#modal-teacher-auth):not(#toast-container):not(#ip-blackout-shield):not(#ip-global-watermark-layer):not(#ip-roaming-watermark):not(script):not(style) {
             display: none !important;
         }
-        body.ip-guest-gate-active:not(.ip-app-gate-active) #guest-fullscreen-gate {
+        body.ip-app-gate-active:not(.ip-update-gate-active) #mobile-app-required-gate {
             display: flex !important;
         }
-        body.ip-guest-gate-active:not(.ip-app-gate-active) > *:not(#guest-fullscreen-gate):not(#modal-auth):not(#modal-student-code-issued):not(#modal-teacher-auth):not(#toast-container):not(#ip-blackout-shield):not(#ip-global-watermark-layer):not(#ip-roaming-watermark):not(script):not(style) {
+        body.ip-app-gate-active:not(.ip-update-gate-active) > *:not(#mobile-app-required-gate):not(#modal-teacher-auth):not(#toast-container):not(#ip-blackout-shield):not(#ip-global-watermark-layer):not(#ip-roaming-watermark):not(script):not(style) {
+            display: none !important;
+        }
+        body.ip-guest-gate-active:not(.ip-app-gate-active):not(.ip-update-gate-active) #guest-fullscreen-gate {
+            display: flex !important;
+        }
+        body.ip-guest-gate-active:not(.ip-app-gate-active):not(.ip-update-gate-active) > *:not(#guest-fullscreen-gate):not(#modal-auth):not(#modal-student-code-issued):not(#modal-teacher-auth):not(#toast-container):not(#ip-blackout-shield):not(#ip-global-watermark-layer):not(#ip-roaming-watermark):not(script):not(style) {
             display: none !important;
         }
         body.ip-guest-gate-active #modal-auth:not(.hidden),
@@ -385,7 +395,7 @@
                 <img src="./platform-logo.jpg" alt="MISS/ NERMEEN SAAD" class="w-20 h-20 rounded-2xl object-cover border-2 border-amber-400/60 shadow-xl">
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-600/20 border border-rose-400/40 text-rose-200 text-[11px] font-extrabold">
                     <i class="fa-solid fa-shield-halved text-amber-300"></i>
-                    <span>بوابة الدخول المحمية • درع الملكية الفكرية v7.2</span>
+                    <span>بوابة الدخول المحمية • درع الملكية الفكرية v7.3</span>
                 </span>
                 <h1 class="text-xl sm:text-2xl font-black text-[#f3d796]">منصة MISS/ NERMEEN SAAD</h1>
                 <p class="text-xs sm:text-sm text-slate-300 font-bold leading-relaxed">
@@ -472,6 +482,62 @@
 
             <div class="pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400">
                 <span>حساب الأدمن معفي من التقييد</span>
+                <button type="button" onclick="requestTeacherAccess()" class="px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-amber-500/20 text-amber-300 font-bold border border-amber-400/30 transition">
+                    <i class="fa-solid fa-user-shield ml-1"></i>دخول الأدمن (معفي)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Option 3/v7.3: Mandatory In-Place App Update Gate (Stops Outdated APKs Until Updated) -->
+    <div id="app-update-required-gate" class="fixed inset-0 bg-gradient-to-br from-[#060914] via-[#1b0b12] to-[#080e1e] text-white overflow-y-auto items-center justify-center p-4 no-print">
+        <div class="max-w-lg w-full my-auto rounded-3xl bg-slate-900/95 border-2 border-amber-400/50 shadow-2xl p-6 sm:p-8 text-center space-y-4">
+            <div class="flex flex-col items-center gap-2.5">
+                <img src="./platform-logo.jpg" alt="MISS/ NERMEEN SAAD" class="w-16 h-16 rounded-2xl object-cover border-2 border-amber-400/60 shadow-lg">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-600 text-white text-[11px] font-black shadow">
+                    <i class="fa-solid fa-rotate"></i>
+                    <span>إصدار قديم — التحديث إجباري للمتابعة</span>
+                </span>
+                <h2 class="text-lg sm:text-xl font-black text-[#f3d796]">تم إيقاف الإصدار القديم لحين التحديث</h2>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+                <div class="p-3 rounded-2xl bg-slate-950/80 border border-rose-400/30">
+                    <div class="text-[11px] text-slate-400 font-bold">إصدارك الحالي</div>
+                    <div id="app-update-gate-current-ver" class="font-mono font-black text-rose-300 mt-0.5">--</div>
+                </div>
+                <div class="p-3 rounded-2xl bg-slate-950/80 border border-emerald-400/40">
+                    <div class="text-[11px] text-slate-400 font-bold">الإصدار المطلوب</div>
+                    <div id="app-update-gate-latest-ver" class="font-mono font-black text-emerald-300 mt-0.5">--</div>
+                </div>
+            </div>
+
+            <div id="app-update-gate-notes" class="p-3.5 rounded-2xl bg-slate-950/75 border border-white/10 text-xs text-slate-200 leading-relaxed text-right">
+                يتوفر تحديث إجباري جديد للمنصة لضمان عمل نظام الحماية والتحديث التلقائي.
+            </div>
+
+            <div id="app-update-gate-mode-hint" class="p-3 rounded-2xl bg-emerald-950/50 border border-emerald-400/30 text-[11px] text-emerald-200 font-bold leading-relaxed text-right">
+                <i class="fa-solid fa-circle-check text-emerald-400 ml-1"></i>
+                يتم التحديث مباشرة على نفس النسخة المثبّتة دون حذف التطبيق أو فقدان حسابك أو بياناتك.
+            </div>
+
+            <div class="space-y-2.5">
+                <button type="button" id="app-update-gate-action-btn" onclick="triggerPlatformAppUpdate()" class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-sm shadow-xl transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-cloud-arrow-down text-lg"></i>
+                    <span>تحديث التطبيق الآن (على نفس النسخة)</span>
+                </button>
+                <a id="app-update-gate-fallback-link" href="https://github.com/kerochristy2-collab/miss-nermeen-platform/raw/main/miss-nermeen-secure-app.apk" target="_blank" rel="noopener" class="w-full py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 font-extrabold text-xs transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-up-right-from-square"></i>
+                    <span>تحميل مباشر عبر المتصفح (بديل)</span>
+                </a>
+                <button type="button" onclick="recheckPlatformAppUpdate()" class="w-full py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                    <span>إعادة التحقق من الإصدار</span>
+                </button>
+            </div>
+
+            <div class="pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400">
+                <span>يتوقف الإصدار القديم تلقائياً فور صدور أي تحديث جديد</span>
                 <button type="button" onclick="requestTeacherAccess()" class="px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-amber-500/20 text-amber-300 font-bold border border-amber-400/30 transition">
                     <i class="fa-solid fa-user-shield ml-1"></i>دخول الأدمن (معفي)
                 </button>
@@ -2584,6 +2650,22 @@
                         <label for="sec-cfg-androidApkUrl" class="block text-xs font-extrabold text-slate-700 mb-1">رابط تحميل تطبيق الأندرويد المحمي (APK):</label>
                         <input type="text" id="sec-cfg-androidApkUrl" dir="ltr" value="./miss-nermeen-secure-app.apk" placeholder="./miss-nermeen-secure-app.apk" class="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-mono font-bold text-left">
                     </div>
+                    <div class="p-3.5 rounded-2xl bg-sky-50/80 border border-sky-200 space-y-3">
+                        <label class="flex items-center gap-2.5 text-xs font-extrabold text-sky-950 cursor-pointer">
+                            <input type="checkbox" id="sec-cfg-enforceMinAppVersion" class="w-4 h-4 accent-sky-600">
+                            <span>إيقاف الإصدارات القديمة من التطبيق تلقائياً لحين التحديث لأحدث نسخة (تحديث مباشر)</span>
+                        </label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="sec-cfg-minAppVersionCode" class="block text-xs font-extrabold text-slate-700 mb-1">أقل إصدار أندرويد مسموح (Version Code):</label>
+                                <input type="number" id="sec-cfg-minAppVersionCode" min="1" max="999" value="4" class="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-mono font-black">
+                            </div>
+                            <div>
+                                <label for="sec-cfg-minAppVersionName" class="block text-xs font-extrabold text-slate-700 mb-1">اسم أقل إصدار مسموح (Version Name):</label>
+                                <input type="text" id="sec-cfg-minAppVersionName" dir="ltr" value="1.0.3" placeholder="1.0.3" class="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-mono font-black text-left">
+                            </div>
+                        </div>
+                    </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center pt-1">
                         <div>
                             <label class="block text-xs font-extrabold text-slate-700 mb-1">الحد الأقصى للمخالفات قبل القفل التلقائي للحساب:</label>
@@ -2644,8 +2726,8 @@
                         <i class="fa-solid fa-circle-info"></i>
                         <span>ملاحظة تقنية هامة حول حماية المتصفح مقابل الحماية على مستوى النظام (OS/DRM):</span>
                     </div>
-                    <p>تم تفعيل أقصى درجات الحماية الممكنة داخل المتصفح والـ PWA (منع الكليك يمين، النسخ، السحب، الطباعة، الحفظ، اختصارات السكرين شوت، إيماءة الـ 3 أصابع، أدوات المطورين، واجهة تسجيل الشاشة وMediaRecorder وcaptureStream ووضع PiP، التعتيم الفوري 0ms عند فقدان التركيز، العلامة المائية المكثفة بكود الطالب، منع التصفح للزوار قبل تسجيل الدخول، ربط الحساب بجهاز موبايل + جهاز كمبيوتر بحد أقصى مع طرد الجلسة المتزامنة، والقفل التلقائي للحساب).</p>
-                    <p class="text-slate-400">أما برامج تسجيل الشاشة وأزرار اللقطة على مستوى نظام التشغيل (OS) فلا يستطيع متصفح Chrome/Safari منعها بمفرده؛ لذا تم تفعيل قفل متصفحات الموبايل بالكامل (للزوار والطلاب المسجلين معاً) وتوجيههم لتطبيق الأندرويد المحمي <code class="text-amber-200">FLAG_SECURE</code> المدمج في درع <code class="text-amber-200">v7.2</code> بحيث تصبح اللقطات والتسجيل سوداء تماماً على مستوى النظام (مع إعفاء الأدمن بالكامل).</p>
+                    <p>تم تفعيل أقصى درجات الحماية الممكنة داخل المتصفح والـ PWA (منع الكليك يمين، النسخ، السحب، الطباعة، الحفظ، اختصارات السكرين شوت، إيماءة الـ 3 أصابع، أدوات المطورين، واجهة تسجيل الشاشة وMediaRecorder وcaptureStream ووضع PiP، التعتيم الفوري 0ms عند فقدان التركيز، العلامة المائية المكثفة بكود الطالب، منع التصفح للزوار قبل تسجيل الدخول، ربط الحساب بجهاز موبايل + جهاز كمبيوتر بحد أقصى مع طرد الجلسة المتزامنة، والتحديث المباشر مع القفل التلقائي للحساب).</p>
+                    <p class="text-slate-400">أما برامج تسجيل الشاشة وأزرار اللقطة على مستوى نظام التشغيل (OS) فلا يستطيع متصفح Chrome/Safari منعها بمفرده؛ لذا تم تفعيل قفل متصفحات الموبايل بالكامل (للزوار والطلاب المسجلين معاً) وتوجيههم لتطبيق الأندرويد المحمي <code class="text-amber-200">FLAG_SECURE</code> المدمج في درع <code class="text-amber-200">v7.3</code> بحيث تصبح اللقطات والتسجيل سوداء تماماً على مستوى النظام وتُحدَّث تلقائياً على نفس النسخة (مع إعفاء الأدمن بالكامل).</p>
                 </div>
             </div>
         </div>
@@ -2663,7 +2745,7 @@
                 </div>
                 <div>
                     <p class="font-black text-white text-sm sm:text-base">منصة MISS/ NERMEEN SAAD التعليمية</p>
-                    <p class="text-xs text-slate-400 mt-0.5">الكيمياء والفيزياء • أولى وثانية وثالثة ثانوي • <span class="text-[#f3d796] font-mono font-bold">v7.2 • محمي بدرع الملكية الفكرية ومنع مشاركة الحسابات</span></p>
+                    <p class="text-xs text-slate-400 mt-0.5">الكيمياء والفيزياء • أولى وثانية وثالثة ثانوي • <span class="text-[#f3d796] font-mono font-bold">v7.3 • محمي بدرع الملكية الفكرية والتحديث التلقائي</span></p>
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
@@ -3113,6 +3195,10 @@
                 enforceSingleActiveSession: true,
                 maxSessionSwitchesPerHour: 4,
                 androidAppDownloadUrl: './miss-nermeen-secure-app.apk',
+                enforceMinAppVersion: true,
+                minAndroidAppVersionCode: 4,
+                minAndroidAppVersionName: '1.0.3',
+                androidExternalFallbackApkUrl: 'https://github.com/kerochristy2-collab/miss-nermeen-platform/raw/main/miss-nermeen-secure-app.apk',
                 watermarkOpacity: 0.24,
                 maxStrikesBeforeLock: 5,
                 exemptTeacherAdmin: true
@@ -4438,7 +4524,7 @@
                 }
                 if (eyeIcon) eyeIcon.className = 'fa-solid fa-eye';
                 document.getElementById('modal-teacher-auth').classList.remove('hidden');
-                if (userEl) setTimeout(() => userEl.focus(), 50);
+                if (userEl) userEl.focus();
             }
         }
 
@@ -7882,6 +7968,11 @@
 
             const apkInp = document.getElementById('sec-cfg-androidApkUrl');
             if (apkInp) apkInp.value = String(cfg.androidAppDownloadUrl || './miss-nermeen-secure-app.apk');
+            setChk('sec-cfg-enforceMinAppVersion', cfg.enforceMinAppVersion !== false);
+            const minCodeEl = document.getElementById('sec-cfg-minAppVersionCode');
+            if (minCodeEl) minCodeEl.value = Number(cfg.minAndroidAppVersionCode || 4);
+            const minNameEl = document.getElementById('sec-cfg-minAppVersionName');
+            if (minNameEl) minNameEl.value = String(cfg.minAndroidAppVersionName || '1.0.3');
 
             const maxMobEl = document.getElementById('sec-cfg-maxMobileDevices');
             if (maxMobEl) maxMobEl.value = Number(cfg.maxMobileDevicesPerStudent != null ? cfg.maxMobileDevicesPerStudent : 1);
@@ -7977,6 +8068,8 @@
             const maxDeskRaw = parseInt((document.getElementById('sec-cfg-maxDesktopDevices') || {}).value || '1', 10);
             const maxSwitchRaw = parseInt((document.getElementById('sec-cfg-maxSwitches') || {}).value || '4', 10);
             const apkUrlVal = String(document.getElementById('sec-cfg-androidApkUrl')?.value || '').trim() || './miss-nermeen-secure-app.apk';
+            const minCodeRaw = parseInt((document.getElementById('sec-cfg-minAppVersionCode') || {}).value || '4', 10);
+            const minNameVal = String(document.getElementById('sec-cfg-minAppVersionName')?.value || '').trim() || '1.0.3';
             state.securityConfig = {
                 ...(state.securityConfig || {}),
                 strictIpLock: getChk('sec-cfg-strictIpLock'),
@@ -7994,6 +8087,10 @@
                 maxDesktopDevicesPerStudent: Math.min(5, Math.max(0, isNaN(maxDeskRaw) ? 1 : maxDeskRaw)),
                 maxSessionSwitchesPerHour: Math.min(20, Math.max(2, isNaN(maxSwitchRaw) ? 4 : maxSwitchRaw)),
                 androidAppDownloadUrl: apkUrlVal,
+                enforceMinAppVersion: getChk('sec-cfg-enforceMinAppVersion'),
+                minAndroidAppVersionCode: Math.min(999, Math.max(1, isNaN(minCodeRaw) ? 4 : minCodeRaw)),
+                minAndroidAppVersionName: minNameVal,
+                androidExternalFallbackApkUrl: (state.securityConfig && state.securityConfig.androidExternalFallbackApkUrl) || 'https://github.com/kerochristy2-collab/miss-nermeen-platform/raw/main/miss-nermeen-secure-app.apk',
                 exemptTeacherAdmin: getChk('sec-cfg-exemptAdmin'),
                 maxStrikesBeforeLock: Math.min(25, Math.max(1, isNaN(maxStrikesRaw) ? 5 : maxStrikesRaw))
             };
@@ -8001,6 +8098,31 @@
             persistAdminState('تحديث سياسات الأمان وحماية الملكية الفكرية...');
             closeModal('modal-security-center');
             showToast('تم حفظ وتطبيق سياسات درع الحماية ومزامنتها على كل الأجهزة بنجاح!', 'emerald');
+        }
+
+        function triggerPlatformAppUpdate() {
+            if (window.PlatformSecurityShield && typeof window.PlatformSecurityShield.triggerNativeOrFallbackAppUpdate === 'function') {
+                const mode = window.PlatformSecurityShield.triggerNativeOrFallbackAppUpdate();
+                if (mode === 'in_app') {
+                    showToast('جاري تحميل وتثبيت التحديث مباشرة على نفس النسخة...', 'emerald');
+                } else {
+                    showToast('تم فتح رابط التحديث المباشر — ثبّته فوق نفس النسخة بدون حذف التطبيق.', 'amber');
+                }
+            }
+        }
+
+        async function recheckPlatformAppUpdate() {
+            if (window.PlatformSecurityShield && typeof window.PlatformSecurityShield.checkRemoteVersionManifest === 'function') {
+                await window.PlatformSecurityShield.checkRemoteVersionManifest(true);
+            }
+            if (window.AndroidSecurityBridge && typeof window.AndroidSecurityBridge.checkAppUpdateNow === 'function') {
+                try { window.AndroidSecurityBridge.checkAppUpdateNow(); } catch (e) {}
+            }
+            if (window.PlatformSecurityShield && !window.PlatformSecurityShield.isBlockedByOutdatedAppPolicy()) {
+                showToast('أنت تستخدم أحدث إصدار من التطبيق!', 'emerald');
+            } else {
+                showToast('الإصدار الحالي قديم — يرجى إتمام التحديث للمتابعة.', 'rose');
+            }
         }
 
         function unlockLockedAccount(code) {
@@ -8136,6 +8258,7 @@
             setRole, requestTeacherAccess, toggleAdminPassVisibility, handleTeacherSecretLogin,
             logoutTeacher, openTeacherSecurityModal, handleUpdateAdminCredentials,
             openSecurityCenterModal, handleSaveSecurityConfig, unlockLockedAccount, clearSecurityViolationsLog,
+            triggerPlatformAppUpdate, recheckPlatformAppUpdate,
             openSubscriptionModal, selectSubscriptionPlan, previewInstaPayReceiptFile, handleSubmitInstaPayReceipt,
             activateFreeTrialForAll, disableFreeTrialForAll, saveInstaPaySettings,
             approveInstaPayReceipt, rejectInstaPayReceipt, toggleAccountSubscription,

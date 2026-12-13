@@ -4,7 +4,7 @@
  * while keeping Google Apps Script / Google Drive API calls live (never cached).
  */
 
-const CACHE_VERSION = 'miss-nermeen-pwa-v1.3.2';
+const CACHE_VERSION = 'miss-nermeen-pwa-v1.3.3';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
@@ -49,9 +49,10 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // Never intercept APK downloads or live cloud sync / Google Drive / Google Apps Script endpoints
+  // Never intercept APK downloads, live version manifest, or cloud sync / Google Drive / Apps Script endpoints
   if (
     url.pathname.toLowerCase().endsWith('.apk') ||
+    url.pathname.toLowerCase().endsWith('app-version.json') ||
     url.hostname.includes('script.google.com') ||
     url.hostname.includes('script.googleusercontent.com') ||
     url.hostname.includes('googleapis.com') ||
@@ -60,10 +61,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin app shell: Network-First so updates arrive immediately, falling back to cache offline
+  // Same-origin app shell: Network-First with HTTP cache revalidation so updates arrive immediately
   if (url.origin === self.location.origin) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (res && res.status === 200) {
             const copy = res.clone();

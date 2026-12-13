@@ -96,12 +96,40 @@
     if (banner) banner.classList.add('hidden');
   };
 
-  // Register Service Worker
+  // Register Service Worker & enable seamless OTA auto-reload on updates
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    const hadControllerAtBoot = Boolean(navigator.serviceWorker.controller);
+    let swRegRef = null;
+    let lastSwUpdateCheckAt = 0;
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadControllerAtBoot) return;
+      if (window.state && window.state.activeQuiz) return;
+      try {
+        const lastReload = Number(sessionStorage.getItem('miss_nermeen_sw_ota_reloaded') || 0);
+        if (lastReload && (Date.now() - lastReload) < 15000) return;
+        sessionStorage.setItem('miss_nermeen_sw_ota_reloaded', String(Date.now()));
+      } catch (e) {}
+      window.location.reload();
+    });
+
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch((err) => {
-        console.warn('Service Worker registration skipped:', err);
-      });
+      navigator.serviceWorker.register('./sw.js')
+        .then((reg) => {
+          swRegRef = reg;
+          lastSwUpdateCheckAt = Date.now();
+          try { reg.update(); } catch (e) {}
+        })
+        .catch((err) => {
+          console.warn('Service Worker registration skipped:', err);
+        });
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && swRegRef && (Date.now() - lastSwUpdateCheckAt) >= 60000) {
+        lastSwUpdateCheckAt = Date.now();
+        try { swRegRef.update(); } catch (e) {}
+      }
     });
   }
 

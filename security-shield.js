@@ -1,6 +1,6 @@
 /**
  * Platform Intellectual Property & Anti-Capture Security Shield
- * منصة MISS/ NERMEEN SAAD — درع حماية الملكية الفكرية الشامل (v7.2)
+ * منصة MISS/ NERMEEN SAAD — درع حماية الملكية الفكرية الشامل (v7.3)
  *
  * Layers:
  * 1. Global & Stage-scoped dynamic forensic watermarks (dense tiled diagonal canvas + roaming live badge)
@@ -8,7 +8,7 @@
  * 3. Protected Fullscreen Stage Wrapper (prevents raw video/iframe fullscreen that drops watermarks)
  * 4. Keyboard, Mouse, Touch, Clipboard, Print, PiP, AirPlay, MediaRecorder & captureStream lockdown
  * 5. DOM Tamper Watchdog + Option 2 Anti-Account-Sharing (1 Mobile + 1 Desktop + Single Active Session)
- * 6. Native Android FLAG_SECURE App-Only Gate + Guest Fullscreen Login Gate + Strike auto-lockout
+ * 6. Native Android FLAG_SECURE App-Only Gate + Mandatory Update Lock + Guest Fullscreen Login Gate
  */
 (function () {
   const LS_STRIKES_KEY = 'miss_nermeen_ip_strikes_v1';
@@ -16,6 +16,11 @@
   const LS_V71_RECOVERY_KEY = 'miss_nermeen_v71_tamper_reset_done';
   const LS_LOCAL_DEVICE_ID_KEY = 'miss_nermeen_local_device_id_v1';
   const LS_LOCAL_SESSION_KEY = 'miss_nermeen_local_session_v1';
+  const CURRENT_WEB_VERSION = '7.3';
+  const DEFAULT_MIN_ANDROID_VERSION_CODE = 4;
+  const DEFAULT_MIN_ANDROID_VERSION_NAME = '1.0.3';
+  const DEFAULT_EXTERNAL_FALLBACK_APK_URL = 'https://github.com/kerochristy2-collab/miss-nermeen-platform/raw/main/miss-nermeen-secure-app.apk';
+  const SS_WEB_RELOAD_GUARD_KEY = 'miss_nermeen_web_ota_reloaded_ver';
 
   const DEFAULT_SECURITY_CONFIG = {
     strictIpLock: true,
@@ -28,6 +33,10 @@
     requireMobileAppForStudents: true,
     blockDesktopBrowsersForStudents: false,
     androidAppDownloadUrl: './miss-nermeen-secure-app.apk',
+    enforceMinAppVersion: true,
+    minAndroidAppVersionCode: DEFAULT_MIN_ANDROID_VERSION_CODE,
+    minAndroidAppVersionName: DEFAULT_MIN_ANDROID_VERSION_NAME,
+    androidExternalFallbackApkUrl: DEFAULT_EXTERNAL_FALLBACK_APK_URL,
     enforceDeviceBinding: true,
     maxMobileDevicesPerStudent: 1,
     maxDesktopDevicesPerStudent: 1,
@@ -49,6 +58,11 @@
   let devToolsConsecutiveHits = 0;
   let hasStaticAppGateAtInit = false;
   let hasStaticGuestGateAtInit = false;
+  let hasStaticUpdateGateAtInit = false;
+  let remoteAppManifest = null;
+  let lastManifestFetchAt = 0;
+  let manifestFetchInFlight = false;
+  let manifestPollTimer = null;
   let roamTimer = null;
   let clockTimer = null;
   let watchdogTimer = null;
@@ -167,6 +181,200 @@
       stateRef.role === 'student' &&
       !(stateRef.currentUser && stateRef.currentUser.studentCode)
     );
+  }
+
+  function compareSemver(a, b) {
+    const pa = String(a || '').trim().replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+    const pb = String(b || '').trim().replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+    const len = Math.max(pa.length, pb.length);
+    for (let i = 0; i < len; i += 1) {
+      const na = pa[i] || 0;
+      const nb = pb[i] || 0;
+      if (na > nb) return 1;
+      if (na < nb) return -1;
+    }
+    return 0;
+  }
+
+  function getInstalledNativeAppInfo() {
+    if (!isInsideSecureNativeApp()) {
+      return {
+        isNative: false,
+        versionCode: 0,
+        versionName: '',
+        supportsInAppUpdate: false
+      };
+    }
+
+    const bridge = window.AndroidSecurityBridge || null;
+    const ua = navigator.userAgent || '';
+    let versionName = '';
+    try {
+      if (bridge && typeof bridge.getAppVersion === 'function') {
+        versionName = String(bridge.getAppVersion() || '').trim();
+      }
+    } catch (e) {}
+    if (!versionName) {
+      const mName = ua.match(/MissNermeenSecureApp\/([0-9.]+)/i);
+      if (mName) versionName = mName[1];
+    }
+
+    let versionCode = 0;
+    try {
+      if (bridge && typeof bridge.getVersionCode === 'function') {
+        versionCode = Number(bridge.getVersionCode() || 0);
+      }
+    } catch (e) {}
+    if (!versionCode) {
+      const mCode = ua.match(/\(vc:(\d+)\)/i);
+      if (mCode) versionCode = Number(mCode[1] || 0);
+    }
+    if (!versionCode && versionName) {
+      const legacyMap = { '1.0': 1, '1.0.0': 1, '1.0.1': 2, '1.0.2': 3, '1.0.3': 4 };
+      if (legacyMap[versionName]) versionCode = legacyMap[versionName];
+    }
+
+    let supportsInAppUpdate = false;
+    try {
+      supportsInAppUpdate = Boolean(
+        bridge &&
+        typeof bridge.supportsInAppUpdate === 'function' &&
+        bridge.supportsInAppUpdate() === true &&
+        typeof bridge.startInAppUpdate === 'function'
+      );
+    } catch (e) {}
+
+    return {
+      isNative: true,
+      versionCode,
+      versionName,
+      supportsInAppUpdate
+    };
+  }
+
+  function getEffectiveAppUpdatePolicy() {
+    const cfg = getConfig();
+    const rm = (remoteAppManifest && typeof remoteAppManifest === 'object') ? remoteAppManifest : null;
+
+    const cfgMinCode = Math.max(0, Number(cfg.minAndroidAppVersionCode || DEFAULT_MIN_ANDROID_VERSION_CODE));
+    const cfgMinName = String(cfg.minAndroidAppVersionName || DEFAULT_MIN_ANDROID_VERSION_NAME).trim();
+    const remoteMinRaw = rm
+      ? Math.max(
+          Number(rm.minSupportedVersionCode || 0),
+          rm.forceUpdate === true ? Number(rm.latestVersionCode || 0) : 0
+        )
+      : 0;
+    const minVersionCode = Math.max(cfgMinCode, remoteMinRaw);
+
+    let minVersionName = cfgMinName;
+    if (rm && rm.minSupportedVersionName && remoteMinRaw >= cfgMinCode) {
+      minVersionName = String(rm.minSupportedVersionName).trim();
+    } else if (rm && rm.forceUpdate === true && rm.latestVersionName && remoteMinRaw >= cfgMinCode) {
+      minVersionName = String(rm.latestVersionName).trim();
+    }
+
+    const latestVersionCode = Math.max(minVersionCode, Number((rm && rm.latestVersionCode) || 0), cfgMinCode);
+    const latestVersionName = (rm && rm.latestVersionName && compareSemver(rm.latestVersionName, minVersionName) >= 0)
+      ? String(rm.latestVersionName).trim()
+      : minVersionName;
+
+    return {
+      enforced: Boolean(cfg.enforceMinAppVersion !== false || (rm && rm.forceUpdate === true)),
+      minVersionCode,
+      minVersionName,
+      latestVersionCode,
+      latestVersionName,
+      apkUrl: String((rm && rm.apkUrl) || cfg.androidAppDownloadUrl || DEFAULT_SECURITY_CONFIG.androidAppDownloadUrl).trim(),
+      externalFallbackApkUrl: String((rm && rm.externalFallbackApkUrl) || cfg.androidExternalFallbackApkUrl || DEFAULT_EXTERNAL_FALLBACK_APK_URL).trim(),
+      releaseNotes: String((rm && rm.releaseNotes) || 'تم إيقاف الإصدار القديم لحين التحديث. يتم التحديث مباشرة على نفس النسخة بدون حذف التطبيق أو فقدان بياناتك.').trim(),
+      webVersion: String((rm && rm.webVersion) || CURRENT_WEB_VERSION).trim()
+    };
+  }
+
+  function isBlockedByOutdatedAppPolicy() {
+    if (isAdminExempt()) return false;
+    const installed = getInstalledNativeAppInfo();
+    if (!installed.isNative) return false;
+    const policy = getEffectiveAppUpdatePolicy();
+    if (!policy.enforced) return false;
+    if (policy.minVersionCode > 0 && installed.versionCode > 0) {
+      return installed.versionCode < policy.minVersionCode;
+    }
+    if (policy.minVersionName && installed.versionName) {
+      return compareSemver(installed.versionName, policy.minVersionName) < 0;
+    }
+    return true;
+  }
+
+  async function checkRemoteVersionManifest(forceCheck) {
+    const now = Date.now();
+    if (manifestFetchInFlight) return remoteAppManifest;
+    if (!forceCheck && lastManifestFetchAt && (now - lastManifestFetchAt) < 30000) {
+      return remoteAppManifest;
+    }
+    manifestFetchInFlight = true;
+    lastManifestFetchAt = now;
+    try {
+      const res = await fetch(`./app-version.json?t=${now}`, { cache: 'no-store' });
+      if (!res || !res.ok) return remoteAppManifest;
+      const data = await res.json();
+      if (!data || typeof data !== 'object') return remoteAppManifest;
+      remoteAppManifest = data;
+
+      const remoteWebVer = String(data.webVersion || '').trim();
+      if (remoteWebVer && compareSemver(remoteWebVer, CURRENT_WEB_VERSION) > 0) {
+        const activeQuizRunning = Boolean(stateRef && stateRef.activeQuiz);
+        let alreadyReloadedVer = '';
+        try {
+          alreadyReloadedVer = String(sessionStorage.getItem(SS_WEB_RELOAD_GUARD_KEY) || '');
+        } catch (e) {}
+        if (!activeQuizRunning && alreadyReloadedVer !== remoteWebVer) {
+          try {
+            sessionStorage.setItem(SS_WEB_RELOAD_GUARD_KEY, remoteWebVer);
+          } catch (e) {}
+          try {
+            if ('caches' in window && typeof caches.keys === 'function') {
+              const keys = await caches.keys();
+              await Promise.all(keys.map((k) => caches.delete(k)));
+            }
+          } catch (e) {}
+          if (
+            window.AndroidSecurityBridge &&
+            typeof window.AndroidSecurityBridge.clearWebCacheAndReload === 'function'
+          ) {
+            window.AndroidSecurityBridge.clearWebCacheAndReload();
+          } else {
+            window.location.reload();
+          }
+          return remoteAppManifest;
+        }
+      }
+
+      if (stateRef) sync(stateRef);
+    } catch (e) {
+    } finally {
+      manifestFetchInFlight = false;
+    }
+    return remoteAppManifest;
+  }
+
+  function triggerNativeOrFallbackAppUpdate() {
+    const installed = getInstalledNativeAppInfo();
+    const policy = getEffectiveAppUpdatePolicy();
+    if (
+      installed.supportsInAppUpdate &&
+      window.AndroidSecurityBridge &&
+      typeof window.AndroidSecurityBridge.startInAppUpdate === 'function'
+    ) {
+      window.AndroidSecurityBridge.startInAppUpdate(policy.apkUrl);
+      return 'in_app';
+    }
+    try {
+      window.location.href = policy.externalFallbackApkUrl;
+    } catch (e) {
+      window.open(policy.externalFallbackApkUrl, '_blank', 'noopener');
+    }
+    return 'external_fallback';
   }
 
   function getIdentity() {
@@ -1454,7 +1662,32 @@
       document.body.classList.contains('ip-screen-blackout') ||
       document.body.classList.contains('ip-instant-curtain');
 
-    if (isBlockedByAppOnlyPolicy() && hasStaticAppGateAtInit) {
+    if (isBlockedByOutdatedAppPolicy() && hasStaticUpdateGateAtInit) {
+      if (!document.body.classList.contains('ip-update-gate-active')) {
+        isInternalDomUpdate = true;
+        try {
+          document.body.classList.add('ip-update-gate-active');
+        } finally {
+          isInternalDomUpdate = false;
+        }
+        tampered = true;
+      }
+      const updGateEl = document.getElementById('app-update-required-gate');
+      if (!updGateEl) {
+        tampered = true;
+      } else if (!curtainHidingBody) {
+        const ugs = window.getComputedStyle(updGateEl);
+        if (ugs.display === 'none' || ugs.visibility === 'hidden' || Number(ugs.opacity) < 0.9) {
+          isInternalDomUpdate = true;
+          try {
+            document.body.classList.add('ip-update-gate-active');
+          } finally {
+            isInternalDomUpdate = false;
+          }
+          tampered = true;
+        }
+      }
+    } else if (isBlockedByAppOnlyPolicy() && hasStaticAppGateAtInit) {
       if (!document.body.classList.contains('ip-app-gate-active')) {
         isInternalDomUpdate = true;
         try {
@@ -2120,10 +2353,14 @@
 
     const exempt = isAdminExempt();
     const cfg = getConfig();
-    const appGateBlocked = isBlockedByAppOnlyPolicy();
-    const guestGateBlocked = !appGateBlocked && isBlockedByGuestGate();
+    const updateGateBlocked = isBlockedByOutdatedAppPolicy();
+    const appGateBlocked = !updateGateBlocked && isBlockedByAppOnlyPolicy();
+    const guestGateBlocked = !updateGateBlocked && !appGateBlocked && isBlockedByGuestGate();
+    const updateGatePresent = Boolean(document.getElementById('app-update-required-gate'));
     const appGatePresent = Boolean(document.getElementById('mobile-app-required-gate'));
     const guestGatePresent = Boolean(document.getElementById('guest-fullscreen-gate'));
+    const policy = getEffectiveAppUpdatePolicy();
+    const installedApp = getInstalledNativeAppInfo();
     const apkUrl = String(cfg.androidAppDownloadUrl || './miss-nermeen-secure-app.apk').trim() || './miss-nermeen-secure-app.apk';
     const id = getIdentity();
 
@@ -2131,6 +2368,7 @@
     try {
       document.body.classList.toggle('ip-shield-active', !exempt && cfg.strictIpLock !== false);
       document.body.classList.toggle('content-protected', !exempt);
+      document.body.classList.toggle('ip-update-gate-active', updateGateBlocked && updateGatePresent);
       document.body.classList.toggle('ip-app-gate-active', appGateBlocked && appGatePresent);
       document.body.classList.toggle('ip-guest-gate-active', guestGateBlocked && guestGatePresent);
 
@@ -2144,6 +2382,33 @@
       const guestDlBtn = document.getElementById('guest-gate-android-btn');
       if (guestDlBtn) guestDlBtn.setAttribute('href', apkUrl);
 
+      if (updateGatePresent) {
+        const curVerEl = document.getElementById('app-update-gate-current-ver');
+        if (curVerEl) {
+          curVerEl.textContent = installedApp.isNative
+            ? (installedApp.versionName ? `v${installedApp.versionName}${installedApp.versionCode ? ` (#${installedApp.versionCode})` : ''}` : 'إصدار قديم')
+            : '--';
+        }
+        const latVerEl = document.getElementById('app-update-gate-latest-ver');
+        if (latVerEl) {
+          latVerEl.textContent = `v${policy.latestVersionName}${policy.minVersionCode ? ` (#${policy.minVersionCode}+)` : ''}`;
+        }
+        const notesEl = document.getElementById('app-update-gate-notes');
+        if (notesEl) {
+          notesEl.textContent = policy.releaseNotes;
+        }
+        const hintEl = document.getElementById('app-update-gate-mode-hint');
+        if (hintEl) {
+          hintEl.innerHTML = installedApp.supportsInAppUpdate
+            ? '<i class="fa-solid fa-circle-check text-emerald-400 ml-1"></i>يتم التحديث مباشرة على نفس النسخة المثبّتة داخل التطبيق بدون حذف التطبيق أو فقدان بياناتك.'
+            : '<i class="fa-solid fa-circle-info text-amber-300 ml-1"></i>إصدارك أقدم من التحديث المباشر — اضغط تحديث وسيفتح المتصفح لتثبيت النسخة الجديدة مباشرة فوق نفس التطبيق بدون حذفه.';
+        }
+        const fbLink = document.getElementById('app-update-gate-fallback-link');
+        if (fbLink) {
+          fbLink.setAttribute('href', policy.externalFallbackApkUrl);
+        }
+      }
+
       const appStatusEl = document.getElementById('mobile-app-gate-account-status');
       if (appStatusEl) {
         if (id.hasCode) {
@@ -2153,7 +2418,7 @@
         }
       }
 
-      if (appGateBlocked) {
+      if (updateGateBlocked || appGateBlocked) {
         [
           'modal-content-viewer',
           'modal-pdf-viewer',
@@ -2201,7 +2466,7 @@
       }
       isInternalDomUpdate = true;
       try {
-        document.body.classList.remove('ip-screen-blackout', 'ip-instant-curtain', 'ip-app-gate-active', 'ip-guest-gate-active');
+        document.body.classList.remove('ip-screen-blackout', 'ip-instant-curtain', 'ip-update-gate-active', 'ip-app-gate-active', 'ip-guest-gate-active');
       } finally {
         isInternalDomUpdate = false;
       }
@@ -2229,6 +2494,7 @@
 
     hasStaticAppGateAtInit = Boolean(document.getElementById('mobile-app-required-gate'));
     hasStaticGuestGateAtInit = Boolean(document.getElementById('guest-fullscreen-gate'));
+    hasStaticUpdateGateAtInit = Boolean(document.getElementById('app-update-required-gate'));
 
     // One-time auto-recovery from stale GUEST DOM_TAMPER locks triggered by mismatched/cached HTML
     try {
@@ -2253,14 +2519,25 @@
       ensureShieldDomElements();
       installBrowserGuards();
       startWatchdogs();
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          checkRemoteVersionManifest(false);
+        }
+      });
+      if (manifestPollTimer) clearInterval(manifestPollTimer);
+      manifestPollTimer = setInterval(() => {
+        checkRemoteVersionManifest(false);
+      }, 300000);
     }
 
     sync(stateRef);
     moveGlobalRoamBadge();
+    checkRemoteVersionManifest(true);
   }
 
   window.PlatformSecurityShield = {
     DEFAULT_SECURITY_CONFIG,
+    CURRENT_WEB_VERSION,
     init,
     sync,
     ensureSecurityState,
@@ -2268,8 +2545,13 @@
     isInsideSecureNativeApp,
     isMobileOrTabletBrowser,
     isBlockedByAppOnlyPolicy,
+    isBlockedByOutdatedAppPolicy,
     isBlockedByGuestGate,
     isCurrentAccountLocked,
+    getInstalledNativeAppInfo,
+    getEffectiveAppUpdatePolicy,
+    checkRemoteVersionManifest,
+    triggerNativeOrFallbackAppUpdate,
     getCurrentDeviceDescriptor,
     authorizeAndBindStudentDevice,
     checkActiveStudentSessionIntegrity,
