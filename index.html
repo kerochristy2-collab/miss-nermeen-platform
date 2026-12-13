@@ -210,11 +210,13 @@
             display: none;
             background: #020617 !important;
         }
-        body.ip-screen-blackout #ip-blackout-shield {
+        body.ip-screen-blackout #ip-blackout-shield,
+        body.ip-instant-curtain #ip-blackout-shield {
             display: flex !important;
         }
-        body.ip-screen-blackout > *:not(#ip-blackout-shield):not(#ip-global-watermark-layer):not(#ip-roaming-watermark):not(#modal-teacher-auth):not(#toast-container):not(script):not(style) {
-            filter: blur(26px) brightness(0.08) !important;
+        body.ip-screen-blackout > *:not(#ip-blackout-shield):not(#ip-global-watermark-layer):not(#ip-roaming-watermark):not(#modal-teacher-auth):not(#toast-container):not(script):not(style),
+        body.ip-instant-curtain > *:not(#ip-blackout-shield):not(#ip-global-watermark-layer):not(#ip-roaming-watermark):not(#modal-teacher-auth):not(#toast-container):not(script):not(style) {
+            filter: blur(30px) brightness(0.05) !important;
             opacity: 0 !important;
             pointer-events: none !important;
             visibility: hidden !important;
@@ -254,7 +256,8 @@
             align-items: center;
             justify-content: center;
         }
-        body.ip-screen-blackout .ip-stage-blackout-cover {
+        body.ip-screen-blackout .ip-stage-blackout-cover,
+        body.ip-instant-curtain .ip-stage-blackout-cover {
             display: flex !important;
         }
         #print-blocked-notice,
@@ -803,7 +806,11 @@
                         اختبر مستواك في الكيمياء والفيزياء مع التصحيح التلقائي الفوري وإرسال الدرجة تلقائياً لتقرير ولي الأمر.
                     </p>
                 </div>
-                <div class="teacher-only hidden flex items-center gap-3">
+                <div class="teacher-only hidden flex flex-wrap items-center gap-2.5">
+                    <button type="button" onclick="openPdfExamSubmissionsModal('all')" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs sm:text-sm shadow-sm transition">
+                        <i class="fa-solid fa-file-arrow-up"></i>
+                        <span>ردود امتحانات الـ PDF (<span id="badge-pdf-submissions-count">0</span>)</span>
+                    </button>
                     <button type="button" onclick="openAddExamModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm transition">
                         <i class="fa-solid fa-plus-circle"></i>
                         <span>إضافة امتحان جديد</span>
@@ -2006,6 +2013,81 @@
         </div>
     </div>
 
+    <!-- 15. Student Submit Scanned PDF Exam Solution Modal -->
+    <div id="modal-submit-pdf-exam" class="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden fade-in">
+            <div class="p-5 bg-gradient-to-r from-rose-700 to-rose-900 text-white flex items-center justify-between gap-3">
+                <div class="space-y-0.5">
+                    <span id="submit-pdf-exam-meta" class="text-[11px] font-bold text-rose-200">امتحان PDF</span>
+                    <h3 id="submit-pdf-exam-title" class="text-base sm:text-lg font-black">رفع حل الامتحان الورقي (PDF)</h3>
+                </div>
+                <button type="button" onclick="closeModal('modal-submit-pdf-exam')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form id="form-submit-pdf-exam" onsubmit="handleSubmitPdfExamScan(event)" class="p-6 overflow-y-auto space-y-4">
+                <input type="hidden" id="submit-pdf-exam-id" value="">
+
+                <div id="submit-pdf-student-info" class="p-3.5 rounded-2xl bg-slate-900 text-white text-xs flex flex-wrap items-center justify-between gap-2"></div>
+
+                <div id="submit-pdf-existing-notice" class="hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-bold leading-relaxed"></div>
+
+                <div class="p-4 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-3">
+                    <div>
+                        <label for="student-exam-pdf-file" class="block text-xs font-extrabold text-slate-800 mb-1.5">
+                            <i class="fa-solid fa-file-pdf text-rose-600 ml-1"></i>
+                            اختر ملف PDF لحل الامتحان (صورة ممسوحة / CamScanner بصيغة PDF):
+                        </label>
+                        <input type="file" id="student-exam-pdf-file" accept="application/pdf,.pdf" required class="w-full p-2.5 bg-white border border-dashed border-rose-300 rounded-xl text-xs font-bold text-slate-700">
+                    </div>
+                    <div>
+                        <label for="student-exam-pdf-note" class="block text-xs font-bold text-slate-700 mb-1">ملاحظة للأدمن / لميس نرمين (اختياري):</label>
+                        <textarea id="student-exam-pdf-note" rows="2" placeholder="اكتب أي توضيح حول حلك أو عدد الصفحات المرفقة..." class="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs"></textarea>
+                    </div>
+                    <div id="student-pdf-upload-progress-box" class="hidden space-y-1.5 pt-1">
+                        <div class="flex items-center justify-between text-[11px] font-bold text-rose-900">
+                            <span id="student-pdf-upload-status-text">جاري رفع حل الامتحان إلى Google Drive...</span>
+                            <span id="student-pdf-upload-pct">0%</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-rose-200 rounded-full overflow-hidden">
+                            <div id="student-pdf-upload-bar" class="h-full bg-rose-600 transition-all duration-200" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('modal-submit-pdf-exam')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">إلغاء</button>
+                    <button type="submit" id="btn-submit-student-pdf-exam" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm shadow flex items-center gap-2">
+                        <i class="fa-solid fa-paper-plane"></i>
+                        <span>إرسال حل الامتحان (PDF)</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 16. Admin Review & Grade Student PDF Exam Submissions Modal -->
+    <div id="modal-pdf-exam-submissions" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden fade-in border border-rose-200">
+            <div class="p-5 sm:p-6 bg-gradient-to-r from-slate-900 via-rose-950 to-slate-900 text-white flex items-center justify-between gap-4">
+                <div>
+                    <span class="text-[11px] font-bold text-amber-300">لوحة تصحيح ومراجعة حلول الطلاب الورقية (PDF)</span>
+                    <h3 id="pdf-submissions-modal-title" class="text-lg sm:text-xl font-black mt-0.5">ردود امتحانات الـ PDF</h3>
+                </div>
+                <button type="button" onclick="closeModal('modal-pdf-exam-submissions')" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-4 sm:p-5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <div id="pdf-submissions-stats" class="flex flex-wrap items-center gap-2 text-xs font-extrabold"></div>
+                <button type="button" onclick="openPdfExamSubmissionsModal('all')" class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-extrabold transition">
+                    عرض جميع ردود امتحانات الـ PDF
+                </button>
+            </div>
+            <div id="pdf-submissions-list-container" class="p-5 sm:p-6 overflow-y-auto space-y-4"></div>
+        </div>
+    </div>
+
     <!-- 14. Add / Update Student Record Modal -->
     <div id="modal-add-student" class="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm hidden flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden fade-in">
@@ -2286,6 +2368,10 @@
                             <input type="checkbox" id="sec-cfg-blockScreenCaptureApi" class="w-4 h-4 accent-rose-600">
                             <span>حظر واجهة تسجيل الشاشة بالمتصفح ووضع PiP</span>
                         </label>
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-rose-50/70 border border-rose-200 cursor-pointer sm:col-span-2">
+                            <input type="checkbox" id="sec-cfg-requireLogin" class="w-4 h-4 accent-rose-600">
+                            <span>منع عرض المحتوى للزوار قبل تسجيل الدخول (إلزامي لعزل الصفوف والعلامة المائية)</span>
+                        </label>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center pt-1">
                         <div>
@@ -2347,8 +2433,8 @@
                         <i class="fa-solid fa-circle-info"></i>
                         <span>ملاحظة تقنية هامة حول حماية المتصفح مقابل الحماية على مستوى النظام (OS/DRM):</span>
                     </div>
-                    <p>تم تفعيل أقصى درجات الحماية الممكنة داخل المتصفح والـ PWA (منع الكليك يمين، النسخ، السحب، الطباعة، الحفظ، اختصارات السكرين شوت، أدوات المطورين، واجهة تسجيل الشاشة بالمتصفح، وضع PiP، التعتيم التلقائي عند فقدان التركيز، العلامة المائية الثابتة والمتحركة بكود الطالب، والقفل التلقائي للحساب).</p>
-                    <p class="text-slate-400">أما برامج تسجيل الشاشة الخارجية على مستوى نظام التشغيل (OS) أو التصوير بكاميرا هاتف أخرى فلا يستطيع أي موقع ويب ثابت منعها تقنياً بنسبة 100% على مستوى النظام؛ وللوصول لشاشة سوداء على مستوى نظام التشغيل في الفيديوهات مستقبلاً يلزم بث الفيديو عبر خدمة DRM مخصصة (مثل VdoCipher أو Bunny.net DRM) أو تطبيق أندرويد أصلي يفعل <code class="text-amber-200">FLAG_SECURE</code>.</p>
+                    <p>تم تفعيل أقصى درجات الحماية الممكنة داخل المتصفح والـ PWA (منع الكليك يمين، النسخ، السحب، الطباعة، الحفظ، اختصارات السكرين شوت، إيماءة الـ 3 أصابع، أدوات المطورين، واجهة تسجيل الشاشة وMediaRecorder وcaptureStream ووضع PiP، التعتيم الفوري 0ms عند فقدان التركيز، العلامة المائية المكثفة بكود الطالب، منع التصفح للزوار قبل تسجيل الدخول، والقفل التلقائي للحساب).</p>
+                    <p class="text-slate-400">أما برامج تسجيل الشاشة الخارجية على مستوى نظام التشغيل (OS) أو التصوير بكاميرا هاتف أخرى فلا يستطيع أي موقع ويب ثابت منعها تقنياً بنسبة 100% على مستوى النظام؛ وللوصول لشاشة سوداء على مستوى نظام التشغيل في الفيديوهات مستقبلاً يلزم بث الفيديو عبر خدمة DRM مخصصة (مثل VdoCipher أو Bunny.net DRM) أو تطبيق أندرويد أصلي يفعل <code class="text-amber-200">FLAG_SECURE</code> (تم ربط جسر التطبيقات في درع v6.0).</p>
                 </div>
             </div>
         </div>
@@ -2366,7 +2452,7 @@
                 </div>
                 <div>
                     <p class="font-black text-white text-sm sm:text-base">منصة MISS/ NERMEEN SAAD التعليمية</p>
-                    <p class="text-xs text-slate-400 mt-0.5">الكيمياء والفيزياء • أولى وثانية وثالثة ثانوي • <span class="text-[#f3d796] font-mono font-bold">v5.0 • محمي بدرع الملكية الفكرية</span></p>
+                    <p class="text-xs text-slate-400 mt-0.5">الكيمياء والفيزياء • أولى وثانية وثالثة ثانوي • <span class="text-[#f3d796] font-mono font-bold">v6.0 • محمي بدرع الملكية الفكرية</span></p>
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
@@ -2807,7 +2893,8 @@
                 dynamicWatermark: true,
                 blockDevTools: true,
                 blockScreenCaptureApi: true,
-                watermarkOpacity: 0.16,
+                requireStudentLoginForContent: true,
+                watermarkOpacity: 0.24,
                 maxStrikesBeforeLock: 5,
                 exemptTeacherAdmin: true
             },
@@ -2834,6 +2921,7 @@
             pdfs: cloneData(INITIAL_PDFS),
             videos: cloneData(INITIAL_VIDEOS),
             exams: cloneData(INITIAL_EXAMS),
+            pdfExamSubmissions: [],
             alerts: cloneData(INITIAL_ALERTS),
             students: cloneData(INITIAL_STUDENTS),
             instaPayReceipts: cloneData(INITIAL_INSTAPAY_RECEIPTS),
@@ -3139,8 +3227,9 @@
         }
 
         function getCurrentStudentAccessScope() {
+            const requireLogin = !state.securityConfig || state.securityConfig.requireStudentLoginForContent !== false;
             if (state.role === 'teacher' && state.isTeacherAuthenticated) {
-                return { restricted: false, grade: 'all', subjects: ['chemistry', 'physics'] };
+                return { restricted: false, guestBlocked: false, grade: 'all', subjects: ['chemistry', 'physics'] };
             }
             if (state.role === 'student' && state.currentUser && state.currentUser.studentCode) {
                 const st = getActiveStudentRecord();
@@ -3152,14 +3241,18 @@
                     : ((acc && Array.isArray(acc.allowedSubjects)) ? acc.allowedSubjects : state.currentUser.allowedSubjects);
                 const subjects = normalizeAllowedSubjects(rawSubjs);
                 if (['grade1', 'grade2', 'grade3'].includes(grade)) {
-                    return { restricted: true, grade, subjects };
+                    return { restricted: true, guestBlocked: false, grade, subjects };
                 }
             }
-            return { restricted: false, grade: 'all', subjects: ['chemistry', 'physics'] };
+            if (state.role === 'student' && requireLogin) {
+                return { restricted: true, guestBlocked: true, grade: 'none', subjects: [] };
+            }
+            return { restricted: false, guestBlocked: false, grade: 'all', subjects: ['chemistry', 'physics'] };
         }
 
         function canCurrentUserAccessItem(itemGrade, itemSubject) {
             const scope = getCurrentStudentAccessScope();
+            if (scope.guestBlocked) return false;
             if (!scope.restricted) return true;
             const gradeOk = !itemGrade || itemGrade === 'all' || itemGrade === scope.grade;
             const subjOk = !itemSubject || itemSubject === 'all' || scope.subjects.includes(itemSubject);
@@ -3168,7 +3261,16 @@
 
         function enforceStudentAccessFilters() {
             const scope = getCurrentStudentAccessScope();
-            if (!scope.restricted) return;
+            if (scope.guestBlocked) {
+                state.gradeFilter = 'none';
+                state.subjectFilter = 'none';
+                return;
+            }
+            if (!scope.restricted) {
+                if (state.gradeFilter === 'none') state.gradeFilter = 'all';
+                if (state.subjectFilter === 'none') state.subjectFilter = 'all';
+                return;
+            }
             state.gradeFilter = scope.grade;
             if (scope.subjects.length === 1) {
                 state.subjectFilter = scope.subjects[0];
@@ -3182,7 +3284,7 @@
             ['all', 'grade1', 'grade2', 'grade3'].forEach(g => {
                 const btn = document.getElementById(`grade-btn-${g}`);
                 if (!btn) return;
-                const isVisible = !scope.restricted || g === scope.grade;
+                const isVisible = !scope.guestBlocked && (!scope.restricted || g === scope.grade);
                 const activeCls = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black transition-all bg-[#e5b965] text-[#091124] shadow';
                 const idleCls = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-200 hover:bg-white/10';
                 btn.className = (g === state.gradeFilter ? activeCls : idleCls) + (isVisible ? '' : ' hidden');
@@ -3201,7 +3303,7 @@
             ['all', 'chemistry', 'physics'].forEach(s => {
                 const card = document.getElementById(`subj-card-${s}`);
                 if (!card) return;
-                const isVisible = !scope.restricted || (scope.subjects.length === 1 ? s === scope.subjects[0] : (s === 'all' || scope.subjects.includes(s)));
+                const isVisible = !scope.guestBlocked && (!scope.restricted || (scope.subjects.length === 1 ? s === scope.subjects[0] : (s === 'all' || scope.subjects.includes(s))));
                 const baseCls = (s === state.subjectFilter)
                     ? activeStyles[s]
                     : `subj-card group text-right p-4 rounded-2xl border bg-white/[0.04] border-white/10 ${idleHover[s]} text-white`;
@@ -3209,6 +3311,30 @@
             });
 
             updateFilterIndicator();
+        }
+
+        function renderGuestLoginLockCard(sectionTitle) {
+            return `
+                <div class="col-span-full bg-white/95 backdrop-blur-sm rounded-3xl p-8 sm:p-10 text-center border-2 border-amber-300/80 shadow-lg space-y-4">
+                    <div class="w-16 h-16 rounded-2xl bg-slate-900 text-amber-300 border border-amber-400/40 flex items-center justify-center text-2xl mx-auto shadow">
+                        <i class="fa-solid fa-user-lock"></i>
+                    </div>
+                    <h4 class="text-lg sm:text-xl font-black text-slate-900">المحتوى محمي — يلزم تسجيل الدخول لعرض ${sectionTitle}</h4>
+                    <p class="text-xs sm:text-sm text-slate-600 max-w-xl mx-auto leading-relaxed font-semibold">
+                        لضمان عزل كل صف دراسي ومادة بدقة وحماية الملكية الفكرية بالعلامة المائية الخاصة بكل طالب، يجب تسجيل الدخول بحساب الطالب أو تفعيل حسابك أولاً.
+                    </p>
+                    <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+                        <button type="button" onclick="openAuthModal('login')" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs sm:text-sm shadow transition flex items-center gap-2">
+                            <i class="fa-solid fa-right-to-bracket"></i>
+                            <span>تسجيل دخول / تفعيل حساب الطالب</span>
+                        </button>
+                        <button type="button" onclick="requestTeacherAccess()" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-xs sm:text-sm shadow transition flex items-center gap-2">
+                            <i class="fa-solid fa-user-shield"></i>
+                            <span>دخول الأدمن</span>
+                        </button>
+                    </div>
+                </div>
+            `;
         }
 
         function canCurrentUserPreviewContent() {
@@ -4107,6 +4233,9 @@
                 return;
             }
 
+            const prevRole = state.role;
+            const prevStudentCode = String(state.currentUser?.studentCode || '').toUpperCase();
+
             state.role = role;
 
             if (customUserObj) {
@@ -4124,6 +4253,11 @@
                 }
             } else if (role === 'teacher') {
                 state.currentUser = { name: 'MISS/ NERMEEN SAAD', role: 'teacher' };
+            }
+
+            const nextStudentCode = String(state.currentUser?.studentCode || '').toUpperCase();
+            if (role !== 'student' || prevRole !== 'student' || prevStudentCode !== nextStudentCode) {
+                state.studentAttempts = [];
             }
 
             if (role === 'student' && state.currentUser && state.currentUser.studentCode) {
@@ -4177,9 +4311,11 @@
 
             if (role === 'student') {
                 const scope = getCurrentStudentAccessScope();
-                badge.textContent = scope.restricted
-                    ? `حساب طالب • ${GRADE_META[scope.grade] || ''} (${formatAllowedSubjectsArabic(scope.subjects)})`
-                    : 'حساب طالب';
+                badge.textContent = scope.guestBlocked
+                    ? 'زائر (يلزم تسجيل الدخول)'
+                    : (scope.restricted
+                        ? `حساب طالب • ${GRADE_META[scope.grade] || ''} (${formatAllowedSubjectsArabic(scope.subjects)})`
+                        : 'حساب طالب');
                 badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200';
                 teacherBanner.classList.add('hidden');
                 applyRolePermissions();
@@ -4726,6 +4862,11 @@
         // --- Global Filters ---
         function setGradeFilter(grade) {
             const scope = getCurrentStudentAccessScope();
+            if (scope.guestBlocked) {
+                showToast('يرجى تسجيل الدخول بحساب الطالب أولاً لتصفح محتوى صفك.', 'amber');
+                openAuthModal('login');
+                return;
+            }
             if (scope.restricted && grade !== scope.grade) {
                 showToast(`حسابك مقيد بالصف: ${GRADE_META[scope.grade]} فقط.`, 'amber');
                 state.gradeFilter = scope.grade;
@@ -4740,6 +4881,11 @@
 
         function setSubjectFilter(subject) {
             const scope = getCurrentStudentAccessScope();
+            if (scope.guestBlocked) {
+                showToast('يرجى تسجيل الدخول بحساب الطالب أولاً لتصفح المواد المصرح بها.', 'amber');
+                openAuthModal('login');
+                return;
+            }
             if (scope.restricted) {
                 if (scope.subjects.length === 1 && subject !== scope.subjects[0]) {
                     showToast(`حسابك مسجل في مادة (${SUBJECT_META[scope.subjects[0]].name}) فقط.`, 'amber');
@@ -4763,9 +4909,13 @@
 
         function updateFilterIndicator() {
             const scope = getCurrentStudentAccessScope();
+            const ind = document.getElementById('current-filter-indicator');
+            if (scope.guestBlocked) {
+                if (ind) ind.textContent = 'يرجى تسجيل الدخول بحساب الطالب لعرض محتوى صفك والمادة المسجل بها فقط';
+                return;
+            }
             const subjText = state.subjectFilter === 'all' ? 'الكيمياء والفيزياء' : SUBJECT_META[state.subjectFilter].name;
             const gradeText = state.gradeFilter === 'all' ? 'جميع الصفوف الثانوية' : GRADE_META[state.gradeFilter];
-            const ind = document.getElementById('current-filter-indicator');
             if (ind) {
                 const prefix = scope.restricted ? 'نطاق حسابك' : 'عرض';
                 ind.textContent = `${prefix}: ${subjText} • ${gradeText}`;
@@ -4785,6 +4935,15 @@
 
         // --- Render Curriculum ---
         function renderCurriculumItems() {
+            const scope = getCurrentStudentAccessScope();
+            const grid = document.getElementById('curriculum-grid');
+            if (scope.guestBlocked) {
+                document.getElementById('count-all-items').textContent = '0';
+                document.getElementById('count-shortcuts').textContent = '0';
+                document.getElementById('count-reviews').textContent = '0';
+                if (grid) grid.innerHTML = renderGuestLoginLockCard('الملخصات والمراجعات');
+                return;
+            }
             const searchVal = (document.getElementById('curriculum-search')?.value || '').trim().toLowerCase();
             const baseFiltered = state.curriculum.filter(item => {
                 if (!canCurrentUserAccessItem(item.grade, item.subject)) return false;
@@ -4799,7 +4958,6 @@
             document.getElementById('count-reviews').textContent = baseFiltered.filter(i => i.type === 'review').length;
 
             const finalItems = baseFiltered.filter(item => state.curriculumSubTab === 'all' || item.type === state.curriculumSubTab);
-            const grid = document.getElementById('curriculum-grid');
             if (!grid) return;
 
             if (finalItems.length === 0) {
@@ -4844,6 +5002,11 @@
         function openContentViewer(id) {
             if (window.PlatformSecurityShield && window.PlatformSecurityShield.isCurrentAccountLocked()) {
                 window.PlatformSecurityShield.sync(state);
+                return;
+            }
+            if (getCurrentStudentAccessScope().guestBlocked) {
+                showToast('يرجى تسجيل الدخول بحساب الطالب أولاً لعرض الملخصات والمراجعات.', 'amber');
+                openAuthModal('login');
                 return;
             }
             if (!canCurrentUserPreviewContent()) {
@@ -4942,8 +5105,15 @@
 
         // --- Render & Manage PDFs Section ---
         function renderPdfsSection() {
-            const accessiblePdfs = state.pdfs.filter(p => canCurrentUserAccessItem(p.grade, p.subject));
+            const scope = getCurrentStudentAccessScope();
             const badgeEl = document.getElementById('badge-pdfs-count');
+            const grid = document.getElementById('pdfs-grid');
+            if (scope.guestBlocked) {
+                if (badgeEl) badgeEl.textContent = '0';
+                if (grid) grid.innerHTML = renderGuestLoginLockCard('مذكرات وملازم الـ PDF');
+                return;
+            }
+            const accessiblePdfs = state.pdfs.filter(p => canCurrentUserAccessItem(p.grade, p.subject));
             if (badgeEl) badgeEl.textContent = accessiblePdfs.length;
 
             const filteredPdfs = accessiblePdfs.filter(p => {
@@ -4952,7 +5122,6 @@
                 return matchGrade && matchSubj;
             });
 
-            const grid = document.getElementById('pdfs-grid');
             if (!grid) return;
 
             if (filteredPdfs.length === 0) {
@@ -5005,6 +5174,11 @@
         function openPdfViewer(pdfId) {
             if (window.PlatformSecurityShield && window.PlatformSecurityShield.isCurrentAccountLocked()) {
                 window.PlatformSecurityShield.sync(state);
+                return;
+            }
+            if (getCurrentStudentAccessScope().guestBlocked) {
+                showToast('يرجى تسجيل الدخول بحساب الطالب أولاً لمعاينة ملفات PDF.', 'amber');
+                openAuthModal('login');
                 return;
             }
             if (!canCurrentUserPreviewContent()) {
@@ -5251,8 +5425,15 @@
 
         // --- Render & Manage Explanation Videos ---
         function renderVideosSection() {
-            const accessibleVideos = state.videos.filter(v => canCurrentUserAccessItem(v.grade, v.subject));
+            const scope = getCurrentStudentAccessScope();
             const badgeEl = document.getElementById('badge-videos-count');
+            const grid = document.getElementById('videos-grid');
+            if (scope.guestBlocked) {
+                if (badgeEl) badgeEl.textContent = '0';
+                if (grid) grid.innerHTML = renderGuestLoginLockCard('فيديوهات الشرح');
+                return;
+            }
+            const accessibleVideos = state.videos.filter(v => canCurrentUserAccessItem(v.grade, v.subject));
             if (badgeEl) badgeEl.textContent = accessibleVideos.length;
 
             const filteredVideos = accessibleVideos.filter(v => {
@@ -5261,7 +5442,6 @@
                 return matchGrade && matchSubj;
             });
 
-            const grid = document.getElementById('videos-grid');
             if (!grid) return;
 
             if (filteredVideos.length === 0) {
@@ -5316,6 +5496,11 @@
         function openVideoPlayer(vidId) {
             if (window.PlatformSecurityShield && window.PlatformSecurityShield.isCurrentAccountLocked()) {
                 window.PlatformSecurityShield.sync(state);
+                return;
+            }
+            if (getCurrentStudentAccessScope().guestBlocked) {
+                showToast('يرجى تسجيل الدخول بحساب الطالب أولاً لمشاهدة فيديوهات الشرح.', 'amber');
+                openAuthModal('login');
                 return;
             }
             if (!canCurrentUserPreviewContent()) {
@@ -5669,8 +5854,23 @@
 
         // --- Render Exams & Interactive Quiz ---
         function renderExams() {
-            const accessibleExams = state.exams.filter(ex => canCurrentUserAccessItem(ex.grade, ex.subject));
+            const allPdfSubmissions = Array.isArray(state.pdfExamSubmissions) ? state.pdfExamSubmissions : [];
+            const pdfSubCountEl = document.getElementById('badge-pdf-submissions-count');
+            if (pdfSubCountEl) pdfSubCountEl.textContent = allPdfSubmissions.length;
+
+            const scope = getCurrentStudentAccessScope();
             const badgeEl = document.getElementById('badge-exams-count');
+            const attemptsBox = document.getElementById('student-attempts-box');
+            const grid = document.getElementById('exams-grid');
+
+            if (scope.guestBlocked) {
+                if (badgeEl) badgeEl.textContent = '0';
+                if (attemptsBox) attemptsBox.classList.add('hidden');
+                if (grid) grid.innerHTML = renderGuestLoginLockCard('الامتحانات الإلكترونية وامتحانات الـ PDF');
+                return;
+            }
+
+            const accessibleExams = state.exams.filter(ex => canCurrentUserAccessItem(ex.grade, ex.subject));
             if (badgeEl) badgeEl.textContent = accessibleExams.length;
 
             const filteredExams = accessibleExams.filter(ex => {
@@ -5679,9 +5879,8 @@
                 return matchGrade && matchSubj;
             });
 
-            const attemptsBox = document.getElementById('student-attempts-box');
             const attemptsList = document.getElementById('student-attempts-list');
-            if (state.studentAttempts.length > 0) {
+            if (state.studentAttempts.length > 0 && attemptsBox && attemptsList) {
                 attemptsBox.classList.remove('hidden');
                 attemptsList.innerHTML = state.studentAttempts.map(att => `
                     <div class="px-3.5 py-2 rounded-xl bg-white border border-indigo-200 shadow-sm flex items-center gap-3 text-xs">
@@ -5689,11 +5888,10 @@
                         <span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 font-extrabold">${att.score}/${att.total} (${att.percent}%)</span>
                     </div>
                 `).join('');
-            } else {
+            } else if (attemptsBox) {
                 attemptsBox.classList.add('hidden');
             }
 
-            const grid = document.getElementById('exams-grid');
             if (!grid) return;
 
             if (filteredExams.length === 0) {
@@ -5702,6 +5900,10 @@
             }
 
             const canPreview = canCurrentUserPreviewContent();
+            const isTeacher = state.role === 'teacher' && state.isTeacherAuthenticated;
+            const currentStudentCode = (state.role === 'student' && state.currentUser && state.currentUser.studentCode)
+                ? String(state.currentUser.studentCode).trim().toUpperCase()
+                : '';
 
             grid.innerHTML = filteredExams.map(ex => {
                 const sMeta = SUBJECT_META[ex.subject];
@@ -5709,6 +5911,39 @@
 
                 if (isPdfExam) {
                     const isDriveBacked = Boolean(ex.driveFileId || (window.CloudSync && window.CloudSync.extractGoogleDriveFileId(ex.pdfUrl)));
+                    const examSubs = allPdfSubmissions.filter(s => s && s.examId === ex.id);
+                    const pendingCount = examSubs.filter(s => s.status !== 'graded').length;
+                    const mySub = currentStudentCode
+                        ? (examSubs.find(s => String(s.studentCode || '').trim().toUpperCase() === currentStudentCode) || null)
+                        : null;
+
+                    let studentSubBanner = '';
+                    if (currentStudentCode) {
+                        if (mySub && mySub.status === 'graded') {
+                            studentSubBanner = `
+                                <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] font-bold mb-3 space-y-1">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span><i class="fa-solid fa-circle-check text-emerald-600 ml-1"></i>تم تصحيح حلك (PDF):</span>
+                                        <span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white font-black">${mySub.score}/${mySub.totalScore} (${mySub.percent}%)</span>
+                                    </div>
+                                    ${mySub.teacherNote ? `<div class="text-emerald-800">تعليق المعلمة: ${escapeSecurityHtml(mySub.teacherNote)}</div>` : ''}
+                                </div>
+                            `;
+                        } else if (mySub) {
+                            studentSubBanner = `
+                                <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-[11px] font-bold mb-3">
+                                    <i class="fa-solid fa-hourglass-half text-amber-600 ml-1"></i>تم رفع حلك (${escapeSecurityHtml(mySub.fileName)}) — بانتظار تصحيح الأدمن
+                                </div>
+                            `;
+                        } else {
+                            studentSubBanner = `
+                                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 text-[11px] font-bold mb-3">
+                                    <i class="fa-solid fa-file-arrow-up text-rose-500 ml-1"></i>يمكنك حل الورقة ورفع ملف الـ PDF (سكان) كإجابة.
+                                </div>
+                            `;
+                        }
+                    }
+
                     return `
                         <div class="bg-white/95 backdrop-blur-sm rounded-2xl shadow-sm hover:shadow-md border border-rose-200/80 p-5 flex flex-col justify-between transition">
                             <div>
@@ -5726,17 +5961,31 @@
                                 </div>
                                 <h4 class="text-base sm:text-lg font-extrabold text-slate-900 mb-2">${ex.title}</h4>
                                 ${ex.desc ? `<p class="text-xs text-slate-600 leading-relaxed mb-3">${ex.desc}</p>` : ''}
-                                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-rose-800 bg-rose-50/70 p-3 rounded-xl border border-rose-100 mb-4 font-bold">
+                                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-rose-800 bg-rose-50/70 p-3 rounded-xl border border-rose-100 mb-3 font-bold">
                                     <span><i class="fa-regular fa-clock ml-1"></i>المدة المقترحة: ${ex.duration || 30} دقيقة</span>
                                     <span><i class="fa-solid fa-shield-halved ml-1"></i>محمي داخل المنصة (بدون تحميل)</span>
                                 </div>
+                                ${studentSubBanner}
                             </div>
-                            <div class="flex items-center gap-2">
-                                <button type="button" onclick="openPdfExamViewer('${ex.id}')" class="flex-1 py-2.5 px-4 rounded-xl ${canPreview ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-slate-800 hover:bg-slate-900 text-amber-300'} font-extrabold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2">
-                                    <i class="fa-solid ${canPreview ? 'fa-file-pdf' : 'fa-lock'}"></i>
-                                    <span>${canPreview ? 'فتح امتحان الـ PDF المحمي' : 'تفعيل الاشتراك لفتح الامتحان'}</span>
-                                </button>
-                                ${state.role === 'teacher' ? `<button type="button" onclick="deleteExamItem('${ex.id}')" title="حذف الامتحان نهائياً" class="py-2.5 px-3 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-xs transition flex items-center gap-1"><i class="fa-solid fa-trash-can"></i><span>حذف</span></button>` : ''}
+                            <div class="space-y-2">
+                                <div class="flex items-center gap-2">
+                                    <button type="button" onclick="openPdfExamViewer('${ex.id}')" class="flex-1 py-2.5 px-4 rounded-xl ${canPreview ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-slate-800 hover:bg-slate-900 text-amber-300'} font-extrabold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2">
+                                        <i class="fa-solid ${canPreview ? 'fa-file-pdf' : 'fa-lock'}"></i>
+                                        <span>${canPreview ? 'فتح امتحان الـ PDF المحمي' : 'تفعيل الاشتراك لفتح الامتحان'}</span>
+                                    </button>
+                                    ${isTeacher ? `<button type="button" onclick="deleteExamItem('${ex.id}')" title="حذف الامتحان نهائياً" class="py-2.5 px-3 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-xs transition flex items-center gap-1"><i class="fa-solid fa-trash-can"></i><span>حذف</span></button>` : ''}
+                                </div>
+                                ${isTeacher ? `
+                                    <button type="button" onclick="openPdfExamSubmissionsModal('${ex.id}')" class="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs transition flex items-center justify-center gap-2">
+                                        <i class="fa-solid fa-folder-open text-amber-300"></i>
+                                        <span>ردود وحلول الطلاب (${examSubs.length})${pendingCount ? ` • ${pendingCount} بانتظار التصحيح` : ''}</span>
+                                    </button>
+                                ` : (currentStudentCode && (!mySub || mySub.status !== 'graded') ? `
+                                    <button type="button" onclick="openSubmitPdfExamModal('${ex.id}')" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2">
+                                        <i class="fa-solid fa-file-arrow-up"></i>
+                                        <span>${mySub ? 'تحديث ملف الحل (PDF)' : 'رفع حل الامتحان (PDF Scan)'}</span>
+                                    </button>
+                                ` : '')}
                             </div>
                         </div>
                     `;
@@ -5789,6 +6038,13 @@
             if (target.driveFileId && window.CloudSync) {
                 window.CloudSync.deleteDriveFileIfAny(target.driveFileId);
             }
+            const orphanSubs = (state.pdfExamSubmissions || []).filter(s => s && s.examId === id);
+            orphanSubs.forEach(s => {
+                if (s.driveFileId && window.CloudSync) {
+                    window.CloudSync.deleteDriveFileIfAny(s.driveFileId);
+                }
+            });
+            state.pdfExamSubmissions = (state.pdfExamSubmissions || []).filter(s => s && s.examId !== id);
             state.exams = state.exams.filter(e => e.id !== id);
             renderExams();
             persistAdminState('حذف امتحان...');
@@ -5798,6 +6054,11 @@
         function openPdfExamViewer(examId) {
             if (window.PlatformSecurityShield && window.PlatformSecurityShield.isCurrentAccountLocked()) {
                 window.PlatformSecurityShield.sync(state);
+                return;
+            }
+            if (getCurrentStudentAccessScope().guestBlocked) {
+                showToast('يرجى تسجيل الدخول بحساب الطالب أولاً لفتح الامتحانات.', 'amber');
+                openAuthModal('login');
                 return;
             }
             if (!canCurrentUserPreviewContent()) {
@@ -5913,6 +6174,12 @@
                                 <span>ممنوع تحميل أو حفظ أو طباعة أو تصوير ورقة الامتحان نهائياً — العرض للطلاب داخل المنصة فقط.</span>
                             </div>
                         `}
+                        ${!isAdmin && state.role === 'student' && state.currentUser && state.currentUser.studentCode ? `
+                            <button type="button" onclick="closePdfViewerModal(); openSubmitPdfExamModal('${ex.id}')" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow-lg transition flex items-center gap-2">
+                                <i class="fa-solid fa-file-arrow-up"></i>
+                                <span>رفع حل الامتحان (PDF Scan)</span>
+                            </button>
+                        ` : ''}
                     </div>
                 </div>
             `;
@@ -5922,9 +6189,436 @@
             }
         }
 
+        // --- Student PDF Exam Scan Submission & Admin Review / Grading ---
+        function openSubmitPdfExamModal(examId) {
+            if (window.PlatformSecurityShield && window.PlatformSecurityShield.isCurrentAccountLocked()) {
+                window.PlatformSecurityShield.sync(state);
+                return;
+            }
+            if (getCurrentStudentAccessScope().guestBlocked || state.role !== 'student' || !state.currentUser || !state.currentUser.studentCode) {
+                showToast('يرجى تسجيل الدخول بحساب الطالب أولاً لرفع حل الامتحان.', 'amber');
+                openAuthModal('login');
+                return;
+            }
+            const ex = state.exams.find(e => e.id === examId && e.examFormat === 'pdf');
+            if (!ex) return;
+            if (!canCurrentUserAccessItem(ex.grade, ex.subject)) {
+                showToast('عذراً، هذا الامتحان غير متاح لصفك الدراسي أو المادة المسجل بها!', 'rose');
+                return;
+            }
+            if (!canCurrentUserPreviewContent()) {
+                showToast('انتهت الفترة التجريبية! يرجى تفعيل الاشتراك لرفع حل الامتحان.', 'amber');
+                openSubscriptionModal();
+                return;
+            }
+
+            const codeUpper = String(state.currentUser.studentCode).trim().toUpperCase();
+            const existing = (state.pdfExamSubmissions || []).find(s =>
+                s && s.examId === ex.id && String(s.studentCode || '').trim().toUpperCase() === codeUpper
+            );
+            if (existing && existing.status === 'graded') {
+                showToast(`تم تصحيح حلك لهذا الامتحان بالفعل: ${existing.score}/${existing.totalScore} (${existing.percent}%)`, 'emerald');
+                return;
+            }
+
+            const form = document.getElementById('form-submit-pdf-exam');
+            if (form) form.reset();
+            document.getElementById('submit-pdf-exam-id').value = ex.id;
+            const sMeta = SUBJECT_META[ex.subject];
+            document.getElementById('submit-pdf-exam-meta').textContent = `${sMeta ? sMeta.name : ''} • ${GRADE_META[ex.grade] || ''}`;
+            document.getElementById('submit-pdf-exam-title').textContent = `رفع حل: ${ex.title}`;
+
+            const stName = escapeSecurityHtml(state.currentUser.cleanName || state.currentUser.name || codeUpper);
+            document.getElementById('submit-pdf-student-info').innerHTML = `
+                <span>الطالب: <strong class="text-amber-300">${stName}</strong></span>
+                <span class="font-mono font-black px-2 py-0.5 rounded bg-white/10 text-emerald-300">${codeUpper}</span>
+            `;
+
+            const noticeEl = document.getElementById('submit-pdf-existing-notice');
+            if (noticeEl) {
+                if (existing) {
+                    noticeEl.innerHTML = `<i class="fa-solid fa-info-circle ml-1"></i>سبق ورفعت ملف (${escapeSecurityHtml(existing.fileName)}). عند إرسال ملف جديد سيتم استبدال الملف السابق قبل التصحيح.`;
+                    noticeEl.classList.remove('hidden');
+                } else {
+                    noticeEl.classList.add('hidden');
+                    noticeEl.innerHTML = '';
+                }
+            }
+
+            const progBox = document.getElementById('student-pdf-upload-progress-box');
+            const progBar = document.getElementById('student-pdf-upload-bar');
+            const progPct = document.getElementById('student-pdf-upload-pct');
+            const submitBtn = document.getElementById('btn-submit-student-pdf-exam');
+            if (progBox) progBox.classList.add('hidden');
+            if (progBar) progBar.style.width = '0%';
+            if (progPct) progPct.textContent = '0%';
+            if (submitBtn) submitBtn.disabled = false;
+
+            document.getElementById('modal-submit-pdf-exam').classList.remove('hidden');
+        }
+
+        async function handleSubmitPdfExamScan(e) {
+            e.preventDefault();
+            if (state.role !== 'student' || !state.currentUser || !state.currentUser.studentCode) {
+                showToast('يرجى تسجيل الدخول بحساب الطالب أولاً!', 'rose');
+                return;
+            }
+            const examId = document.getElementById('submit-pdf-exam-id').value;
+            const ex = state.exams.find(x => x.id === examId && x.examFormat === 'pdf');
+            if (!ex) return;
+            if (!canCurrentUserAccessItem(ex.grade, ex.subject)) {
+                showToast('عذراً، هذا الامتحان غير مصرح به لحسابك!', 'rose');
+                return;
+            }
+
+            const fileInput = document.getElementById('student-exam-pdf-file');
+            const file = fileInput && fileInput.files && fileInput.files[0];
+            if (!file) {
+                showToast('يرجى اختيار ملف PDF لحل الامتحان أولاً.', 'rose');
+                return;
+            }
+            const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+            if (!isPdf) {
+                showToast('يرجى اختيار ملف بصيغة PDF فقط (يمكنك مسح الورق بأي تطبيق سكان وحفظه PDF).', 'rose');
+                return;
+            }
+
+            const codeUpper = String(state.currentUser.studentCode).trim().toUpperCase();
+            const existingGraded = (state.pdfExamSubmissions || []).find(s =>
+                s && s.examId === ex.id && String(s.studentCode || '').trim().toUpperCase() === codeUpper && s.status === 'graded'
+            );
+            if (existingGraded) {
+                showToast('تم تصحيح هذا الامتحان مسبقاً ولا يمكن تعديل الملف المرسل.', 'amber');
+                closeModal('modal-submit-pdf-exam');
+                return;
+            }
+
+            const submitBtn = document.getElementById('btn-submit-student-pdf-exam');
+            const progBox = document.getElementById('student-pdf-upload-progress-box');
+            const progBar = document.getElementById('student-pdf-upload-bar');
+            const progPct = document.getElementById('student-pdf-upload-pct');
+            const progTxt = document.getElementById('student-pdf-upload-status-text');
+            const studentNote = (document.getElementById('student-exam-pdf-note')?.value || '').trim();
+
+            let driveFileId = '';
+            let fileUrl = '';
+            let downloadUrl = '';
+
+            let uploadFile = file;
+            try {
+                uploadFile = new File([file], `SOL_${codeUpper}_${ex.id}_${file.name}`, { type: file.type || 'application/pdf' });
+            } catch (err) {
+                uploadFile = file;
+            }
+
+            if (window.CloudSync && window.CloudSync.hasCloudBackend()) {
+                if (submitBtn) submitBtn.disabled = true;
+                if (progBox) progBox.classList.remove('hidden');
+                try {
+                    const uploaded = await window.CloudSync.uploadFileToGoogleDrive(uploadFile, 'pdfs', (pct, loaded, total) => {
+                        if (progBar) progBar.style.width = `${pct}%`;
+                        if (progPct) progPct.textContent = `${pct}%`;
+                        if (progTxt) progTxt.textContent = `جاري رفع ملف الحل (PDF) إلى Google Drive (${loaded}/${total} MB)...`;
+                    });
+                    driveFileId = uploaded.fileId || '';
+                    fileUrl = uploaded.previewUrl || uploaded.viewUrl || '';
+                    downloadUrl = uploaded.downloadUrl || '';
+                } catch (err) {
+                    showToast(err.message || 'فشل رفع ملف الحل إلى Google Drive', 'rose');
+                    if (submitBtn) submitBtn.disabled = false;
+                    return;
+                } finally {
+                    if (submitBtn) submitBtn.disabled = false;
+                    if (progBox) progBox.classList.add('hidden');
+                }
+            } else {
+                if (file.size <= 3.5 * 1024 * 1024) {
+                    fileUrl = await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(String(reader.result || ''));
+                        reader.onerror = () => reject(new Error('تعذر قراءة ملف PDF'));
+                        reader.readAsDataURL(file);
+                    });
+                    downloadUrl = fileUrl;
+                } else {
+                    fileUrl = URL.createObjectURL(file);
+                    downloadUrl = fileUrl;
+                }
+                showToast('تنبيه: لم يتم ربط Google Drive بعد، لذا ملف الحل محفوظ محلياً على هذا الجهاز.', 'amber');
+            }
+
+            if (!Array.isArray(state.pdfExamSubmissions)) state.pdfExamSubmissions = [];
+            const prevPending = state.pdfExamSubmissions.filter(s =>
+                s && s.examId === ex.id && String(s.studentCode || '').trim().toUpperCase() === codeUpper && s.status !== 'graded'
+            );
+            prevPending.forEach(old => {
+                if (old.driveFileId && window.CloudSync) {
+                    window.CloudSync.deleteDriveFileIfAny(old.driveFileId);
+                }
+            });
+            state.pdfExamSubmissions = state.pdfExamSubmissions.filter(s => !(
+                s && s.examId === ex.id && String(s.studentCode || '').trim().toUpperCase() === codeUpper && s.status !== 'graded'
+            ));
+
+            const submissionObj = {
+                id: 'sub-' + Date.now(),
+                examId: ex.id,
+                examTitle: ex.title,
+                subject: ex.subject,
+                grade: ex.grade,
+                studentCode: codeUpper,
+                studentName: state.currentUser.cleanName || state.currentUser.name || codeUpper,
+                fileName: file.name,
+                size: Math.max(0.01, file.size / (1024 * 1024)).toFixed(2) + ' MB',
+                driveFileId,
+                fileUrl,
+                downloadUrl,
+                studentNote,
+                submittedAt: new Date().toISOString(),
+                status: 'pending',
+                score: null,
+                totalScore: null,
+                percent: null,
+                teacherNote: '',
+                gradedAt: ''
+            };
+
+            state.pdfExamSubmissions.unshift(submissionObj);
+            if (window.CloudSync && typeof window.CloudSync.syncPdfExamSubmissionToCloud === 'function') {
+                await window.CloudSync.syncPdfExamSubmissionToCloud(state, submissionObj);
+            } else if (window.CloudSync) {
+                window.CloudSync.saveStateLocally(state);
+            }
+
+            closeModal('modal-submit-pdf-exam');
+            renderExams();
+            showToast('تم رفع وإرسال ملف حل الامتحان للأدمن للمراجعة والتصحيح بنجاح!', 'emerald');
+        }
+
+        function openPdfExamSubmissionsModal(examIdFilter = 'all') {
+            if (!state.isTeacherAuthenticated) return;
+            state.activePdfSubFilter = examIdFilter || 'all';
+            renderPdfExamSubmissionsList();
+            document.getElementById('modal-pdf-exam-submissions').classList.remove('hidden');
+        }
+
+        function renderPdfExamSubmissionsList() {
+            if (!state.isTeacherAuthenticated) return;
+            const filterId = state.activePdfSubFilter || 'all';
+            const allSubs = Array.isArray(state.pdfExamSubmissions) ? state.pdfExamSubmissions : [];
+            const subs = filterId === 'all' ? allSubs : allSubs.filter(s => s && s.examId === filterId);
+
+            const titleEl = document.getElementById('pdf-submissions-modal-title');
+            if (titleEl) {
+                if (filterId === 'all') {
+                    titleEl.textContent = 'جميع ردود وحلول امتحانات الـ PDF';
+                } else {
+                    const ex = state.exams.find(e => e.id === filterId);
+                    titleEl.textContent = ex ? `ردود الطلاب على: ${ex.title}` : 'ردود امتحان PDF';
+                }
+            }
+
+            const statsEl = document.getElementById('pdf-submissions-stats');
+            if (statsEl) {
+                const pendingCnt = subs.filter(s => s.status !== 'graded').length;
+                const gradedCnt = subs.filter(s => s.status === 'graded').length;
+                statsEl.innerHTML = `
+                    <span class="px-3 py-1 rounded-full bg-slate-900 text-white">الإجمالي: ${subs.length}</span>
+                    <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300">بانتظار التصحيح: ${pendingCnt}</span>
+                    <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">تم التصحيح: ${gradedCnt}</span>
+                `;
+            }
+
+            const container = document.getElementById('pdf-submissions-list-container');
+            if (!container) return;
+
+            if (subs.length === 0) {
+                container.innerHTML = `<div class="p-8 rounded-2xl bg-slate-50 border border-slate-200 text-center font-bold text-slate-600 text-sm">لا توجد حلول PDF مرسلة من الطلاب لهذا الامتحان حتى الآن.</div>`;
+                return;
+            }
+
+            container.innerHTML = subs.map(sub => {
+                const sMeta = SUBJECT_META[sub.subject] || { name: sub.subject, badgeBg: 'bg-slate-100 text-slate-700 border-slate-200' };
+                const isGraded = sub.status === 'graded';
+                const dlUrl = sub.downloadUrl || (sub.driveFileId ? window.CloudSync?.getDriveDownloadUrl(sub.fileUrl) : sub.fileUrl);
+                const submittedDate = sub.submittedAt ? new Date(sub.submittedAt).toLocaleString('ar-EG') : '';
+
+                return `
+                    <div class="p-5 rounded-2xl border-2 ${isGraded ? 'border-emerald-200 bg-emerald-50/30' : 'border-amber-300 bg-amber-50/30'} space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="space-y-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="font-mono text-xs font-black px-2.5 py-0.5 rounded bg-slate-900 text-amber-300">${escapeSecurityHtml(sub.studentCode)}</span>
+                                    <h4 class="text-base font-black text-slate-900">${escapeSecurityHtml(sub.studentName)}</h4>
+                                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${isGraded ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-slate-950'}">
+                                        ${isGraded ? `✓ مصحح: ${sub.score}/${sub.totalScore} (${sub.percent}%)` : '⏳ بانتظار التصحيح'}
+                                    </span>
+                                </div>
+                                <p class="text-xs text-slate-600 font-bold">
+                                    ${escapeSecurityHtml(sub.examTitle)} • ${sMeta.name} • ${GRADE_META[sub.grade] || ''}
+                                </p>
+                                <p class="text-[11px] text-slate-500">
+                                    الملف: <span class="font-mono font-bold">${escapeSecurityHtml(sub.fileName)}</span> (${escapeSecurityHtml(sub.size || '')}) • ${escapeSecurityHtml(submittedDate)}
+                                </p>
+                                ${sub.studentNote ? `<p class="text-xs text-indigo-800 bg-indigo-50 px-3 py-1.5 rounded-lg border border-indigo-200 mt-1">ملاحظة الطالب: ${escapeSecurityHtml(sub.studentNote)}</p>` : ''}
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                <button type="button" onclick="previewStudentPdfSubmission('${sub.id}')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs shadow-sm transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-eye"></i><span>معاينة الحل</span>
+                                </button>
+                                ${dlUrl ? `
+                                    <a href="${dlUrl}" target="_blank" rel="noopener" download="${escapeSecurityHtml(sub.fileName || 'solution.pdf')}" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm transition flex items-center gap-1.5">
+                                        <i class="fa-solid fa-download"></i><span>تحميل PDF</span>
+                                    </a>
+                                ` : ''}
+                                <button type="button" onclick="deletePdfExamSubmission('${sub.id}')" class="px-3 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-xs transition">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1">درجة الطالب:</label>
+                                <input type="number" id="grade-sub-score-${sub.id}" min="0" value="${sub.score !== null && sub.score !== undefined ? sub.score : ''}" placeholder="18" class="w-full p-2 bg-white border border-slate-300 rounded-xl text-xs font-black">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1">من (النهائية):</label>
+                                <input type="number" id="grade-sub-total-${sub.id}" min="1" value="${sub.totalScore || 20}" class="w-full p-2 bg-white border border-slate-300 rounded-xl text-xs font-black">
+                            </div>
+                            <div class="sm:col-span-5">
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1">ملاحظة التصحيح (تظهر للطالب وولي الأمر):</label>
+                                <input type="text" id="grade-sub-note-${sub.id}" value="${escapeSecurityHtml(sub.teacherNote || '')}" placeholder="ممتاز — خطوات منظمة..." class="w-full p-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold">
+                            </div>
+                            <div class="sm:col-span-3">
+                                <button type="button" onclick="gradePdfExamSubmission('${sub.id}')" class="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-black text-xs shadow transition">
+                                    <i class="fa-solid fa-check-double ml-1"></i>اعتماد الدرجة
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function previewStudentPdfSubmission(subId) {
+            if (!state.isTeacherAuthenticated) return;
+            const sub = (state.pdfExamSubmissions || []).find(s => s && s.id === subId);
+            if (!sub) return;
+            if (window.PlatformSecurityShield) {
+                window.PlatformSecurityShield.detachStageWatermark('protected-pdf-wrapper');
+            }
+            const sMeta = SUBJECT_META[sub.subject];
+            document.getElementById('pdf-modal-badge').textContent = `حل طالب • ${sMeta ? sMeta.name : ''} • ${GRADE_META[sub.grade] || ''} • ${sub.studentCode}`;
+            document.getElementById('pdf-modal-title').textContent = `${sub.examTitle} — ${sub.studentName}`;
+
+            const rawUrl = sub.fileUrl || '';
+            const drivePreview = sub.driveFileId
+                ? `https://drive.google.com/file/d/${sub.driveFileId}/preview`
+                : (window.CloudSync ? window.CloudSync.getDrivePreviewUrl(rawUrl) : '');
+            const dlUrl = sub.downloadUrl
+                || (sub.driveFileId ? `https://drive.google.com/uc?export=download&id=${sub.driveFileId}` : (window.CloudSync && rawUrl ? window.CloudSync.getDriveDownloadUrl(rawUrl) : rawUrl));
+
+            const frameSrc = drivePreview || rawUrl;
+            document.getElementById('pdf-modal-body').innerHTML = `
+                <div class="p-5 rounded-2xl bg-slate-900 text-white text-center space-y-4 border border-slate-800">
+                    <div class="text-right space-y-1">
+                        <h4 class="text-base sm:text-lg font-black">${escapeSecurityHtml(sub.studentName)} (${escapeSecurityHtml(sub.studentCode)})</h4>
+                        <p class="text-xs text-slate-300">ملف الحل المرفوع: <span class="font-mono">${escapeSecurityHtml(sub.fileName)}</span></p>
+                    </div>
+                    <div class="p-3 rounded-xl bg-white text-slate-800">
+                        ${frameSrc ? `
+                            <iframe src="${frameSrc}" class="w-full h-[460px] rounded-xl border border-slate-200" allowfullscreen></iframe>
+                        ` : `<p class="p-4 text-xs font-bold text-rose-700">تعذر معاينة الملف.</p>`}
+                    </div>
+                    ${dlUrl ? `
+                        <div class="flex justify-center">
+                            <a href="${dlUrl}" target="_blank" rel="noopener" download="${escapeSecurityHtml(sub.fileName || 'solution.pdf')}" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow transition flex items-center gap-2">
+                                <i class="fa-solid fa-file-arrow-down"></i><span>تحميل ملف حل الطالب (PDF)</span>
+                            </a>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+            document.getElementById('modal-pdf-viewer').classList.remove('hidden');
+        }
+
+        function gradePdfExamSubmission(subId) {
+            if (!state.isTeacherAuthenticated) return;
+            const sub = (state.pdfExamSubmissions || []).find(s => s && s.id === subId);
+            if (!sub) return;
+
+            const scoreVal = parseFloat((document.getElementById(`grade-sub-score-${sub.id}`)?.value || '').trim());
+            const totalVal = parseFloat((document.getElementById(`grade-sub-total-${sub.id}`)?.value || '').trim());
+            const noteVal = (document.getElementById(`grade-sub-note-${sub.id}`)?.value || '').trim();
+
+            if (Number.isNaN(scoreVal) || Number.isNaN(totalVal) || totalVal <= 0 || scoreVal < 0 || scoreVal > totalVal) {
+                showToast('يرجى إدخال درجة صحيحة (أقل من أو تساوي الدرجة الكلية).', 'rose');
+                return;
+            }
+
+            const percent = Math.round((scoreVal / totalVal) * 100);
+            sub.status = 'graded';
+            sub.score = scoreVal;
+            sub.totalScore = totalVal;
+            sub.percent = percent;
+            sub.teacherNote = noteVal;
+            sub.gradedAt = new Date().toISOString();
+
+            const codeUpper = String(sub.studentCode || '').trim().toUpperCase();
+            const linkedSt = (state.students || []).find(s => String(s.code || '').trim().toUpperCase() === codeUpper);
+            if (linkedSt) {
+                if (sub.subject === 'chemistry') linkedSt.chemScore = percent;
+                else if (sub.subject === 'physics') linkedSt.physScore = percent;
+
+                if (!Array.isArray(linkedSt.examHistory)) linkedSt.examHistory = [];
+                const histObj = {
+                    submissionId: sub.id,
+                    title: `${sub.examTitle} (حل PDF)`,
+                    subject: sub.subject,
+                    score: `${scoreVal}/${totalVal}`,
+                    percent,
+                    date: new Date().toISOString().split('T')[0],
+                    teacherNote: noteVal
+                };
+                const existingIdx = linkedSt.examHistory.findIndex(h => h && h.submissionId === sub.id);
+                if (existingIdx > -1) linkedSt.examHistory[existingIdx] = histObj;
+                else linkedSt.examHistory.unshift(histObj);
+
+                linkedSt.note = `تم تصحيح حل الطالب (${linkedSt.name}) لامتحان "${sub.examTitle}" (PDF) وحصل على ${scoreVal}/${totalVal} (${percent}%)${noteVal ? ` — تعليق المعلمة: ${noteVal}` : ''}.`;
+            }
+
+            renderPdfExamSubmissionsList();
+            renderExams();
+            renderParentsSection();
+            persistAdminState('تصحيح حل امتحان PDF...');
+            showToast(`تم اعتماد الدرجة (${scoreVal}/${totalVal} — ${percent}%) وإرسالها لملف الطالب وتقرير ولي الأمر!`, 'emerald');
+        }
+
+        function deletePdfExamSubmission(subId) {
+            if (!state.isTeacherAuthenticated) return;
+            const sub = (state.pdfExamSubmissions || []).find(s => s && s.id === subId);
+            if (!sub) return;
+            if (!confirm(`هل تريد حذف ملف حل الطالب "${sub.studentName}" نهائياً؟`)) return;
+            if (sub.driveFileId && window.CloudSync) {
+                window.CloudSync.deleteDriveFileIfAny(sub.driveFileId);
+            }
+            state.pdfExamSubmissions = (state.pdfExamSubmissions || []).filter(s => s && s.id !== subId);
+            renderPdfExamSubmissionsList();
+            renderExams();
+            persistAdminState('حذف ملف حل طالب...');
+            showToast('تم حذف ملف الحل.', 'amber');
+        }
+
         function startQuiz(examId) {
             if (window.PlatformSecurityShield && window.PlatformSecurityShield.isCurrentAccountLocked()) {
                 window.PlatformSecurityShield.sync(state);
+                return;
+            }
+            if (getCurrentStudentAccessScope().guestBlocked) {
+                showToast('يرجى تسجيل الدخول بحساب الطالب أولاً لأداء الامتحانات.', 'amber');
+                openAuthModal('login');
                 return;
             }
             if (!canCurrentUserPreviewContent()) {
@@ -6878,6 +7572,7 @@
             setChk('sec-cfg-dynamicWatermark', cfg.dynamicWatermark);
             setChk('sec-cfg-blockDevTools', cfg.blockDevTools);
             setChk('sec-cfg-blockScreenCaptureApi', cfg.blockScreenCaptureApi);
+            setChk('sec-cfg-requireLogin', cfg.requireStudentLoginForContent !== false);
             setChk('sec-cfg-exemptAdmin', cfg.exemptTeacherAdmin);
 
             const maxEl = document.getElementById('sec-cfg-maxStrikes');
@@ -6971,6 +7666,7 @@
                 dynamicWatermark: getChk('sec-cfg-dynamicWatermark'),
                 blockDevTools: getChk('sec-cfg-blockDevTools'),
                 blockScreenCaptureApi: getChk('sec-cfg-blockScreenCaptureApi'),
+                requireStudentLoginForContent: getChk('sec-cfg-requireLogin'),
                 exemptTeacherAdmin: getChk('sec-cfg-exemptAdmin'),
                 maxStrikesBeforeLock: Math.min(25, Math.max(1, isNaN(maxStrikesRaw) ? 5 : maxStrikesRaw))
             };
@@ -7061,9 +7757,11 @@
             const roleBadgeEl = document.getElementById('active-role-badge');
             if (roleBadgeEl && state.role === 'student') {
                 const scope = getCurrentStudentAccessScope();
-                roleBadgeEl.textContent = scope.restricted
-                    ? `حساب طالب • ${GRADE_META[scope.grade] || ''} (${formatAllowedSubjectsArabic(scope.subjects)})`
-                    : 'حساب طالب';
+                roleBadgeEl.textContent = scope.guestBlocked
+                    ? 'زائر (يلزم تسجيل الدخول)'
+                    : (scope.restricted
+                        ? `حساب طالب • ${GRADE_META[scope.grade] || ''} (${formatAllowedSubjectsArabic(scope.subjects)})`
+                        : 'حساب طالب');
             }
             updateHeroLiveStats();
             renderCurriculumItems();
@@ -7099,7 +7797,10 @@
             openAddContentModal, handleSaveNewContent, openPdfViewer, closePdfViewerModal, downloadGeneratedPdfSummary,
             openAddPdfModal, handleSaveNewPdf, deletePdfItem, openVideoPlayer, closeVideoPlayerModal,
             handleVideoFileSelected, openAddVideoModal, handleSaveNewVideo, deleteVideoItem,
-            openAddAlertModal, handleSaveNewAlert, deleteAlertItem, deleteExamItem, openPdfExamViewer, startQuiz, selectQuizAnswer,
+            openAddAlertModal, handleSaveNewAlert, deleteAlertItem, deleteExamItem, openPdfExamViewer,
+            openSubmitPdfExamModal, handleSubmitPdfExamScan, openPdfExamSubmissionsModal,
+            previewStudentPdfSubmission, gradePdfExamSubmission, deletePdfExamSubmission,
+            startQuiz, selectQuizAnswer,
             setQuizTextAnswer, submitActiveQuiz, closeQuizModal, openAddExamModal, toggleAddExamFormat,
             addQuestionFieldToModal, onQuestionTypeChange, removeQuestionField,
             handleSaveNewExam, selectStudentReport, searchStudentReport, sendParentTeacherMessage,

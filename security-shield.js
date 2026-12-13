@@ -1,14 +1,14 @@
 /**
  * Platform Intellectual Property & Anti-Capture Security Shield
- * منصة MISS/ NERMEEN SAAD — درع حماية الملكية الفكرية الشامل (v5.0)
+ * منصة MISS/ NERMEEN SAAD — درع حماية الملكية الفكرية الشامل (v6.0)
  *
  * Layers:
- * 1. Global & Stage-scoped dynamic forensic watermarks (tiled diagonal canvas + roaming live badge)
- * 2. Instant Blackout Privacy Curtain on focus loss, tab switch, screenshot keys, DevTools, Print, or Screen Capture API
+ * 1. Global & Stage-scoped dynamic forensic watermarks (dense tiled diagonal canvas + roaming live badge)
+ * 2. 0ms Instant Blackout Privacy Curtain on PrintScreen, Meta+Shift hotkey, 3-finger touch, focus loss, DevTools, Print, or Screen Capture APIs
  * 3. Protected Fullscreen Stage Wrapper (prevents raw video/iframe fullscreen that drops watermarks)
- * 4. Keyboard, Mouse, Touch, Clipboard, Print, PiP, AirPlay & Clickjacking lockdown
+ * 4. Keyboard, Mouse, Touch, Clipboard, Print, PiP, AirPlay, MediaRecorder & captureStream lockdown
  * 5. DOM Tamper Watchdog (MutationObserver + periodic integrity verification)
- * 6. Strike counter, automatic account/device lockout, & CloudSync violation reporting
+ * 6. Native Android FLAG_SECURE / iOS bridge hook + Guest Login Wall + Strike auto-lockout
  */
 (function () {
   const LS_STRIKES_KEY = 'miss_nermeen_ip_strikes_v1';
@@ -21,7 +21,8 @@
     dynamicWatermark: true,
     blockDevTools: true,
     blockScreenCaptureApi: true,
-    watermarkOpacity: 0.16,
+    requireStudentLoginForContent: true,
+    watermarkOpacity: 0.24,
     maxStrikesBeforeLock: 5,
     exemptTeacherAdmin: true
   };
@@ -38,6 +39,8 @@
   let roamTimer = null;
   let clockTimer = null;
   let watchdogTimer = null;
+  let instantCurtainTimer = null;
+  let blurCheckTimer = null;
   let mutationObserver = null;
   let nativePrintFn = null;
 
@@ -253,42 +256,42 @@
     const cfg = getConfig();
     const id = getIdentity();
     const dateMinute = formatTimestampDateTime();
-    const opacity = Math.min(0.45, Math.max(0.06, Number(cfg.watermarkOpacity || 0.16)));
+    const opacity = Math.min(0.45, Math.max(0.08, Number(cfg.watermarkOpacity || 0.24)));
     const key = `${id.name}|${id.code}|${dateMinute}|${opacity}|${sessionStamp}`;
     if (!forceRefresh && key === lastWatermarkKey && lastWatermarkDataUrl) {
       return lastWatermarkDataUrl;
     }
 
     const canvas = document.createElement('canvas');
-    canvas.width = 360;
-    canvas.height = 240;
+    canvas.width = 300;
+    canvas.height = 185;
     const ctx = canvas.getContext('2d');
     if (!ctx) return '';
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.save();
     ctx.translate(canvas.width / 2, canvas.height / 2);
-    ctx.rotate((-26 * Math.PI) / 180);
+    ctx.rotate((-28 * Math.PI) / 180);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    // Dual-contrast strokes so watermark remains visible over both white PDFs and black videos
+    // Strong dual-contrast strokes so forensic watermark remains clearly legible over both light PDFs and dark videos
     ctx.font = 'bold 14px Cairo, Tajawal, sans-serif';
-    ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.5, opacity * 1.4)})`;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.65, opacity * 1.65)})`;
+    ctx.lineWidth = 2.4;
     ctx.strokeText(`${id.name} • ${id.code}`, 0, -20);
-    ctx.fillStyle = `rgba(185, 28, 28, ${opacity})`;
+    ctx.fillStyle = `rgba(185, 28, 28, ${Math.min(0.55, opacity * 1.15)})`;
     ctx.fillText(`${id.name} • ${id.code}`, 0, -20);
 
     ctx.font = 'bold 11px Cairo, Tajawal, sans-serif';
-    ctx.strokeStyle = `rgba(0, 0, 0, ${Math.min(0.35, opacity * 1.1)})`;
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = `rgba(0, 0, 0, ${Math.min(0.48, opacity * 1.35)})`;
+    ctx.lineWidth = 1.8;
     ctx.strokeText('MISS/ NERMEEN SAAD • حقوق ملكية محمية', 0, 4);
-    ctx.fillStyle = `rgba(245, 158, 11, ${Math.min(0.42, opacity * 1.45)})`;
+    ctx.fillStyle = `rgba(245, 158, 11, ${Math.min(0.52, opacity * 1.6)})`;
     ctx.fillText('MISS/ NERMEEN SAAD • حقوق ملكية محمية', 0, 4);
 
     ctx.font = 'bold 10px monospace';
-    ctx.fillStyle = `rgba(100, 116, 139, ${Math.min(0.45, opacity * 1.4)})`;
+    ctx.fillStyle = `rgba(100, 116, 139, ${Math.min(0.55, opacity * 1.5)})`;
     ctx.fillText(`${dateMinute} • ID:${sessionStamp}`, 0, 26);
 
     ctx.restore();
@@ -693,9 +696,52 @@
     }
   }
 
+  function isProtectedViewerOpen() {
+    return ['#modal-video-player', '#modal-pdf-viewer', '#modal-content-viewer', '#modal-quiz-engine'].some((sel) => {
+      const el = document.querySelector(sel);
+      return Boolean(el && !el.classList.contains('hidden'));
+    });
+  }
+
+  function enableInstantCurtain() {
+    if (isAdminExempt() || !document.body) return;
+    if (instantCurtainTimer) {
+      clearTimeout(instantCurtainTimer);
+      instantCurtainTimer = null;
+    }
+    ensureShieldDomElements();
+    renderBlackoutContent();
+    killActiveMedia(false);
+    isInternalDomUpdate = true;
+    try {
+      document.body.classList.add('ip-instant-curtain');
+    } finally {
+      isInternalDomUpdate = false;
+    }
+  }
+
+  function clearInstantCurtain() {
+    if (instantCurtainTimer) {
+      clearTimeout(instantCurtainTimer);
+      instantCurtainTimer = null;
+    }
+    if (!document.body || blackoutActive) return;
+    isInternalDomUpdate = true;
+    try {
+      document.body.classList.remove('ip-instant-curtain');
+    } finally {
+      isInternalDomUpdate = false;
+    }
+    restoreProtectedMedia();
+  }
+
   function activateBlackout(opts) {
     if (isAdminExempt()) return;
     ensureShieldDomElements();
+    if (instantCurtainTimer) {
+      clearTimeout(instantCurtainTimer);
+      instantCurtainTimer = null;
+    }
 
     const options = opts || {};
     currentBlackoutOpts = options;
@@ -712,6 +758,7 @@
     isInternalDomUpdate = true;
     try {
       document.body.classList.add('ip-screen-blackout');
+      document.body.classList.remove('ip-instant-curtain');
     } finally {
       isInternalDomUpdate = false;
     }
@@ -729,12 +776,20 @@
   }
 
   function dismissBlackout() {
+    if (instantCurtainTimer) {
+      clearTimeout(instantCurtainTimer);
+      instantCurtainTimer = null;
+    }
+    if (blurCheckTimer) {
+      clearTimeout(blurCheckTimer);
+      blurCheckTimer = null;
+    }
     if (isAdminExempt()) {
       blackoutActive = false;
       currentBlackoutOpts = null;
       isInternalDomUpdate = true;
       try {
-        document.body.classList.remove('ip-screen-blackout');
+        document.body.classList.remove('ip-screen-blackout', 'ip-instant-curtain');
       } finally {
         isInternalDomUpdate = false;
       }
@@ -762,7 +817,7 @@
     currentBlackoutOpts = null;
     isInternalDomUpdate = true;
     try {
-      document.body.classList.remove('ip-screen-blackout');
+      document.body.classList.remove('ip-screen-blackout', 'ip-instant-curtain');
     } finally {
       isInternalDomUpdate = false;
     }
@@ -1021,13 +1076,14 @@
     const code = String(e.code || '');
     const keyCode = e.keyCode || 0;
 
-    // 1. Screenshot key combinations (PrintScreen, Win+Shift+S, macOS Cmd+Shift+3/4/5/6, Ctrl+Shift+S)
-    const isPrintScreen = key === 'printscreen' || code === 'PrintScreen' || keyCode === 44;
+    // 1. Screenshot key combinations (PrintScreen, Snapshot, Alt+PrintScreen, Win+Shift+S, macOS Cmd+Shift+3/4/5/6, Ctrl+Shift+S)
+    const isPrintScreen = key === 'printscreen' || key === 'snapshot' || code === 'PrintScreen' || keyCode === 44;
     const isWinSnip = e.metaKey && e.shiftKey && key === 's';
     const isMacShot = e.metaKey && e.shiftKey && ['3', '4', '5', '6'].includes(key);
     const isCtrlShiftShot = e.ctrlKey && e.shiftKey && key === 's';
 
     if (cfg.blockScreenshots !== false && (isPrintScreen || isWinSnip || isMacShot || isCtrlShiftShot)) {
+      enableInstantCurtain();
       e.preventDefault();
       e.stopPropagation();
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1043,6 +1099,19 @@
       return;
     }
 
+    // Pre-emptive Meta+Shift (Win+Shift+S / Cmd+Shift+3/4/5) instant curtain before OS intercepts the 3rd key
+    if (cfg.blockScreenshots !== false) {
+      if (e.type === 'keydown' && ((e.metaKey && e.shiftKey) || (e.altKey && isPrintScreen))) {
+        enableInstantCurtain();
+      } else if (e.type === 'keyup' && document.body && document.body.classList.contains('ip-instant-curtain') && !blackoutActive && !(e.metaKey && e.shiftKey)) {
+        if (instantCurtainTimer) clearTimeout(instantCurtainTimer);
+        instantCurtainTimer = setTimeout(() => {
+          instantCurtainTimer = null;
+          clearInstantCurtain();
+        }, 700);
+      }
+    }
+
     if (e.type !== 'keydown') return;
 
     // 2. DevTools & View-Source shortcuts
@@ -1052,6 +1121,7 @@
     const isViewSource = (e.ctrlKey || e.metaKey) && !e.shiftKey && key === 'u';
 
     if (cfg.blockDevTools !== false && (isF12 || isCtrlShiftDev || isMacDev || isViewSource)) {
+      enableInstantCurtain();
       e.preventDefault();
       e.stopPropagation();
       activateBlackout({
@@ -1066,6 +1136,7 @@
 
     // 3. Print / Save as PDF shortcuts
     if ((e.ctrlKey || e.metaKey) && key === 'p') {
+      enableInstantCurtain();
       e.preventDefault();
       e.stopPropagation();
       activateBlackout({
@@ -1103,6 +1174,25 @@
     // Capture-phase keyboard guards
     document.addEventListener('keydown', handleKeyEvent, true);
     document.addEventListener('keyup', handleKeyEvent, true);
+
+    // Mobile 3-finger screenshot gesture trap
+    const handleMultiTouchCapture = (e) => {
+      if (isAdminExempt() || getConfig().blockScreenshots === false) return;
+      if (e.touches && e.touches.length >= 3) {
+        enableInstantCurtain();
+        e.preventDefault();
+        e.stopPropagation();
+        activateBlackout({
+          code: 'MOBILE_GESTURE_CAPTURE',
+          title: 'تم رصد إيماءة تصوير شاشة باللمس (3 أصابع)',
+          detail: 'محاولة التقاط لقطة شاشة بإيماءة اللمس محظورة وتم تسجيلها بكود الحساب.',
+          hardStrike: true,
+          contentTitle: getCurrentActiveContentTitle()
+        });
+      }
+    };
+    document.addEventListener('touchstart', handleMultiTouchCapture, { capture: true, passive: false });
+    document.addEventListener('touchmove', handleMultiTouchCapture, { capture: true, passive: false });
 
     // Context menu, copy, cut, dragstart, selectstart
     document.addEventListener('contextmenu', (e) => {
@@ -1147,6 +1237,7 @@
           if (nativePrintFn) return nativePrintFn();
           return;
         }
+        enableInstantCurtain();
         activateBlackout({
           code: 'PRINT_ATTEMPT',
           title: 'الطباعة والحفظ كـ PDF محظوران نهائياً',
@@ -1159,6 +1250,7 @@
 
     window.addEventListener('beforeprint', () => {
       if (isAdminExempt()) return;
+      enableInstantCurtain();
       activateBlackout({
         code: 'PRINT_ATTEMPT',
         title: 'الطباعة والحفظ كـ PDF محظوران نهائياً',
@@ -1168,13 +1260,14 @@
       });
     });
 
-    // Screen Capture API (navigator.mediaDevices.getDisplayMedia)
+    // Screen Capture API (navigator.mediaDevices.getDisplayMedia + legacy navigator.getDisplayMedia)
     if (navigator.mediaDevices) {
       const origGetDisplayMedia = typeof navigator.mediaDevices.getDisplayMedia === 'function'
         ? navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices)
         : null;
       const guardedGetDisplayMedia = function () {
         if (!isAdminExempt() && getConfig().blockScreenCaptureApi !== false) {
+          enableInstantCurtain();
           activateBlackout({
             code: 'SCREEN_CAPTURE_API',
             title: 'تم حظر محاولة تسجيل الشاشة',
@@ -1198,11 +1291,106 @@
           });
         } catch (err2) {}
       }
+
+      if (typeof navigator.getDisplayMedia === 'function') {
+        try {
+          navigator.getDisplayMedia = guardedGetDisplayMedia;
+        } catch (err) {}
+      }
+
+      if (typeof navigator.mediaDevices.getUserMedia === 'function') {
+        const origGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        const guardedGetUserMedia = function (constraints) {
+          if (!isAdminExempt() && getConfig().blockScreenCaptureApi !== false && constraints && typeof constraints === 'object') {
+            const vCfg = constraints.video;
+            const srcStr = vCfg && typeof vCfg === 'object'
+              ? String(
+                vCfg.chromeMediaSource ||
+                vCfg.mediaSource ||
+                (vCfg.mandatory && vCfg.mandatory.chromeMediaSource) ||
+                ''
+              ).toLowerCase()
+              : '';
+            if (/^(screen|desktop|window|application|tab)$/.test(srcStr)) {
+              enableInstantCurtain();
+              activateBlackout({
+                code: 'SCREEN_CAPTURE_API',
+                title: 'تم حظر محاولة تسجيل الشاشة',
+                detail: 'رصد النظام محاولة التقاط الشاشة أو النوافذ عبر واجهة الوسائط.',
+                hardStrike: true,
+                contentTitle: getCurrentActiveContentTitle()
+              });
+              return Promise.reject(new DOMException('Screen recording is permanently disabled on this platform.', 'NotAllowedError'));
+            }
+          }
+          return origGetUserMedia.apply(navigator.mediaDevices, arguments);
+        };
+        try {
+          navigator.mediaDevices.getUserMedia = guardedGetUserMedia;
+        } catch (err) {
+          try {
+            Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+              configurable: true,
+              value: guardedGetUserMedia
+            });
+          } catch (err2) {}
+        }
+      }
+    }
+
+    // captureStream & mozCaptureStream lockdown on <video> and <canvas>
+    const guardCaptureStreamMethod = (Proto, methodName) => {
+      if (!Proto || !Proto.prototype || typeof Proto.prototype[methodName] !== 'function') return;
+      const origFn = Proto.prototype[methodName];
+      Proto.prototype[methodName] = function () {
+        if (!isAdminExempt() && getConfig().blockScreenCaptureApi !== false) {
+          enableInstantCurtain();
+          activateBlackout({
+            code: 'STREAM_CAPTURE_API',
+            title: 'تم حظر محاولة التقاط بث الفيديو أو الشاشة',
+            detail: 'ممنوع سحب بث الفيديو أو عناصر العرض لحماية الملكية الفكرية.',
+            hardStrike: true,
+            contentTitle: getCurrentActiveContentTitle()
+          });
+          throw new DOMException('Stream capture disabled on protected platform', 'SecurityError');
+        }
+        return origFn.apply(this, arguments);
+      };
+    };
+    if (typeof HTMLVideoElement !== 'undefined') {
+      guardCaptureStreamMethod(HTMLVideoElement, 'captureStream');
+      guardCaptureStreamMethod(HTMLVideoElement, 'mozCaptureStream');
+    }
+    if (typeof HTMLCanvasElement !== 'undefined') {
+      guardCaptureStreamMethod(HTMLCanvasElement, 'captureStream');
+      guardCaptureStreamMethod(HTMLCanvasElement, 'mozCaptureStream');
+    }
+
+    // MediaRecorder lockdown
+    if (typeof window.MediaRecorder === 'function') {
+      const NativeMediaRecorder = window.MediaRecorder;
+      window.MediaRecorder = new Proxy(NativeMediaRecorder, {
+        construct(target, args, newTarget) {
+          if (!isAdminExempt() && getConfig().blockScreenCaptureApi !== false) {
+            enableInstantCurtain();
+            activateBlackout({
+              code: 'MEDIA_RECORDER_API',
+              title: 'تم حظر محاولة تسجيل الشاشة أو الوسائط',
+              detail: 'أداة تسجيل الوسائط (MediaRecorder) معطلة نهائياً على المنصة لحماية المحتوى.',
+              hardStrike: true,
+              contentTitle: getCurrentActiveContentTitle()
+            });
+            throw new DOMException('MediaRecorder disabled on protected platform', 'SecurityError');
+          }
+          return Reflect.construct(target, args, newTarget);
+        }
+      });
     }
 
     // Picture-in-Picture lockdown
     document.addEventListener('enterpictureinpicture', (e) => {
       if (isAdminExempt()) return;
+      enableInstantCurtain();
       if (document.exitPictureInPicture) {
         document.exitPictureInPicture().catch(() => {});
       }
@@ -1231,10 +1419,11 @@
     document.addEventListener('fullscreenchange', onFullscreenChange);
     document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 
-    // Focus loss & tab switch blackout (Iframe-safe!)
+    // Focus loss & tab switch blackout (0ms synchronous curtain, Iframe-safe + file-picker safe)
     document.addEventListener('visibilitychange', () => {
       if (isAdminExempt() || getConfig().blurOnFocusLoss === false) return;
       if (document.hidden) {
+        enableInstantCurtain();
         activateBlackout({
           code: 'TAB_HIDDEN',
           title: 'تم حجب المحتوى عند إخفاء نافذة المنصة',
@@ -1246,8 +1435,9 @@
       }
     });
 
-    window.addEventListener('pagehide', () => {
+    const handleImmediateHide = () => {
       if (isAdminExempt() || getConfig().blurOnFocusLoss === false) return;
+      enableInstantCurtain();
       activateBlackout({
         code: 'PAGE_HIDE',
         title: 'تم حجب المحتوى لحمايته',
@@ -1255,11 +1445,29 @@
         hardStrike: false,
         record: false
       });
-    });
+    };
+    window.addEventListener('pagehide', handleImmediateHide);
+    document.addEventListener('freeze', handleImmediateHide);
 
     window.addEventListener('blur', () => {
-      setTimeout(() => {
-        if (isAdminExempt() || getConfig().blurOnFocusLoss === false) return;
+      if (isAdminExempt() || getConfig().blurOnFocusLoss === false) return;
+      const curActive = document.activeElement;
+      if (
+        !isProtectedViewerOpen() &&
+        curActive &&
+        curActive.tagName === 'INPUT' &&
+        curActive.type === 'file'
+      ) {
+        return;
+      }
+      enableInstantCurtain();
+      if (blurCheckTimer) clearTimeout(blurCheckTimer);
+      blurCheckTimer = setTimeout(() => {
+        blurCheckTimer = null;
+        if (isAdminExempt() || getConfig().blurOnFocusLoss === false) {
+          clearInstantCurtain();
+          return;
+        }
         const ae = document.activeElement;
         if (
           ae &&
@@ -1268,6 +1476,7 @@
           !document.hidden
         ) {
           // User clicked inside our own authorized video/PDF viewer iframe
+          clearInstantCurtain();
           return;
         }
         if (!document.hasFocus() || document.hidden) {
@@ -1279,8 +1488,16 @@
             record: false,
             contentTitle: getCurrentActiveContentTitle()
           });
+        } else {
+          clearInstantCurtain();
         }
-      }, 25);
+      }, 18);
+    });
+
+    window.addEventListener('focus', () => {
+      if (!blackoutActive && document.hasFocus() && !document.hidden) {
+        clearInstantCurtain();
+      }
     });
 
     // Update desktop baseline cleanly on genuine user window resizes or DPR zoom changes
@@ -1405,11 +1622,28 @@
     updateGlobalWatermarkVisuals();
     updateAdminViolationsBadge();
 
+    try {
+      if (window.AndroidSecurityBridge && typeof window.AndroidSecurityBridge.setSecure === 'function') {
+        window.AndroidSecurityBridge.setSecure(!exempt);
+      }
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.securityShield) {
+        window.webkit.messageHandlers.securityShield.postMessage({ secure: !exempt });
+      }
+    } catch (bridgeErr) {}
+
     if (exempt) {
+      if (instantCurtainTimer) {
+        clearTimeout(instantCurtainTimer);
+        instantCurtainTimer = null;
+      }
+      if (blurCheckTimer) {
+        clearTimeout(blurCheckTimer);
+        blurCheckTimer = null;
+      }
+      document.body.classList.remove('ip-screen-blackout', 'ip-instant-curtain');
       if (blackoutActive) {
         blackoutActive = false;
         currentBlackoutOpts = null;
-        document.body.classList.remove('ip-screen-blackout');
         restoreProtectedMedia();
       }
     } else if (isCurrentAccountLocked()) {

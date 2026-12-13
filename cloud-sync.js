@@ -24,6 +24,7 @@
     'pdfs',
     'videos',
     'exams',
+    'pdfExamSubmissions',
     'alerts',
     'students',
     'instaPayReceipts',
@@ -457,6 +458,61 @@
     }
   }
 
+  async function syncPdfExamSubmissionToCloud(stateObj, submissionObj) {
+    saveStateLocally(stateObj);
+    saveSessionLocally(stateObj);
+
+    if (!hasCloudBackend()) {
+      updateSyncBadgeUI('local');
+      return { ok: true, localOnly: true };
+    }
+
+    updateSyncBadgeUI('syncing', 'جاري رفع ومزامنة حل الامتحان...');
+    try {
+      const resp = await gasGet('getState');
+      if (resp.folders) cloudMeta.folders = resp.folders;
+
+      const baseData = (!resp.empty && resp.data && typeof resp.data === 'object')
+        ? Object.assign({}, resp.data)
+        : extractPersistableState(stateObj);
+
+      const list = Array.isArray(baseData.pdfExamSubmissions) ? baseData.pdfExamSubmissions.slice() : [];
+      if (submissionObj && submissionObj.examId && submissionObj.studentCode) {
+        const subCodeUpper = String(submissionObj.studentCode).trim().toUpperCase();
+        const filtered = list.filter((s) => !(
+          s &&
+          (s.id === submissionObj.id ||
+            (s.examId === submissionObj.examId &&
+             String(s.studentCode || '').trim().toUpperCase() === subCodeUpper &&
+             s.status !== 'graded'))
+        ));
+        filtered.unshift(submissionObj);
+        baseData.pdfExamSubmissions = filtered;
+      } else {
+        baseData.pdfExamSubmissions = list;
+      }
+
+      stateObj.pdfExamSubmissions = baseData.pdfExamSubmissions;
+      saveStateLocally(stateObj);
+
+      const saved = await gasPost({
+        action: 'saveState',
+        data: baseData
+      });
+      cloudMeta.remoteVersion = Number(saved.version || cloudMeta.remoteVersion + 1);
+      localStorage.setItem(LS_VERSION_KEY, String(cloudMeta.remoteVersion));
+      if (saved.folders) cloudMeta.folders = saved.folders;
+      cloudMeta.isConnected = true;
+      cloudMeta.lastSyncedAt = Date.now();
+      updateSyncBadgeUI('connected', 'تم إرسال حل الامتحان ✓');
+      return { ok: true, version: cloudMeta.remoteVersion };
+    } catch (err) {
+      console.warn('PDF exam submission cloud sync failed (kept locally):', err);
+      updateSyncBadgeUI('offline', 'تم حفظ الحل محلياً (تعذر الاتصال)');
+      return { ok: false, error: err.message };
+    }
+  }
+
   /* ------------------------------------------------------------------------ */
   /* Google Drive Link Helpers (Auto-Embed PDFs, Videos & Images)             */
   /* ------------------------------------------------------------------------ */
@@ -708,6 +764,7 @@
     pushStateToCloud,
     pushStudentAction,
     syncSecurityEventToCloud,
+    syncPdfExamSubmissionToCloud,
     uploadFileToGoogleDrive,
     deleteDriveFileIfAny,
     createCloudBackup,
