@@ -102,9 +102,26 @@
             line-height: 1.35;
         }
         header.sticky {
-            background: rgba(255, 255, 255, 0.94);
+            background: rgba(255, 255, 255, 0.96);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
+        }
+        #main-platform-nav {
+            display: flex;
+            align-items: center;
+            gap: 0.375rem;
+        }
+        #main-platform-nav .nav-btn {
+            flex-shrink: 0;
+            white-space: nowrap;
+            font-size: 0.8125rem;
+            line-height: 1.35;
+        }
+        @media (min-width: 768px) {
+            #main-platform-nav {
+                flex-wrap: wrap;
+                overflow-x: visible;
+            }
         }
         input:focus, select:focus, textarea:focus {
             outline: none;
@@ -630,60 +647,62 @@
     <!-- Main Header & Navigation -->
     <header class="bg-white shadow-sm sticky top-0 z-30 border-b border-slate-200 no-print">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between py-3 gap-3">
-                <div class="flex items-center justify-between shrink-0">
-                    <div class="flex items-center gap-3">
-                        <div id="header-logo-wrapper" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[#0a1124] flex items-center justify-center text-amber-300 shadow-md border border-amber-400/45 overflow-hidden shrink-0">
-                            <i class="fa-solid fa-flask-vial text-xl"></i>
-                        </div>
-                        <div>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <h1 class="text-base sm:text-lg font-black text-[#0a1124] tracking-tight whitespace-nowrap">منصة MISS/ NERMEEN SAAD</h1>
-                                <span id="active-role-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">حساب طالب</span>
-                            </div>
-                            <p class="text-[11px] sm:text-xs text-slate-500 font-semibold">
-                                الكيمياء والفيزياء • أولى وثانية وثالثة ثانوي
-                            </p>
-                        </div>
+            <!-- Brand & Role Badge Row -->
+            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="header-logo-wrapper" class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[#0a1124] flex items-center justify-center text-amber-300 shadow-md border border-amber-400/45 overflow-hidden shrink-0">
+                        <i class="fa-solid fa-flask-vial text-lg sm:text-xl"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="text-base sm:text-lg font-black text-[#0a1124] tracking-tight leading-snug">منصة MISS/ NERMEEN SAAD</h1>
+                        <p class="text-[11px] sm:text-xs text-slate-500 font-semibold leading-snug">
+                            الكيمياء والفيزياء • أولى وثانية وثالثة ثانوي
+                        </p>
                     </div>
                 </div>
 
-                <!-- Main Navigation Tabs -->
-                <nav class="no-scrollbar flex items-center gap-1 overflow-x-auto pb-0.5 lg:pb-0">
-                    <button type="button" onclick="switchMainTab('curriculum')" id="nav-tab-curriculum" class="nav-btn flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs whitespace-nowrap transition-all bg-[#0a1124] text-[#f3d796] shadow-sm">
+                <span id="active-role-badge" class="inline-flex items-center text-[11px] font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 max-w-full truncate">حساب طالب</span>
+            </div>
+        </div>
+
+        <!-- Dedicated Full-Width Main Navigation Bar -->
+        <div class="border-t border-slate-200/80 bg-slate-50/85">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5">
+                <nav id="main-platform-nav" aria-label="التنقل الرئيسي" class="no-scrollbar flex items-center gap-1.5 overflow-x-auto md:overflow-visible md:flex-wrap pb-0.5 md:pb-0">
+                    <button type="button" onclick="switchMainTab('curriculum')" id="nav-tab-curriculum" class="nav-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl font-extrabold text-xs whitespace-nowrap shrink-0 border transition-all bg-[#0a1124] text-[#f3d796] border-[#0a1124] shadow-sm">
                         <i class="fa-solid fa-book-open-reader"></i>
                         <span>المراجعات والقوانين</span>
                     </button>
-                    <button type="button" onclick="switchMainTab('pdfs')" id="nav-tab-pdfs" class="nav-btn flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100">
+                    <button type="button" onclick="switchMainTab('pdfs')" id="nav-tab-pdfs" class="nav-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl font-bold text-xs whitespace-nowrap shrink-0 border transition-all bg-white text-slate-800 border-slate-200/90 hover:bg-slate-100 hover:border-slate-300 hover:text-[#0a1124]">
                         <i class="fa-solid fa-file-pdf text-rose-600"></i>
                         <span>مذكرات PDF</span>
-                        <span id="badge-pdfs-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-rose-100 text-rose-800">0</span>
+                        <span id="badge-pdfs-count" class="px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-rose-100 text-rose-800">0</span>
                     </button>
-                    <button type="button" onclick="switchMainTab('videos')" id="nav-tab-videos" class="nav-btn flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100">
+                    <button type="button" onclick="switchMainTab('videos')" id="nav-tab-videos" class="nav-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl font-bold text-xs whitespace-nowrap shrink-0 border transition-all bg-white text-slate-800 border-slate-200/90 hover:bg-slate-100 hover:border-slate-300 hover:text-[#0a1124]">
                         <i class="fa-solid fa-circle-play text-sky-600"></i>
                         <span>فيديوهات الشرح</span>
-                        <span id="badge-videos-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-sky-100 text-sky-800">0</span>
+                        <span id="badge-videos-count" class="px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-sky-100 text-sky-800">0</span>
                     </button>
-                    <button type="button" onclick="switchMainTab('exams')" id="nav-tab-exams" class="nav-btn flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100">
+                    <button type="button" onclick="switchMainTab('exams')" id="nav-tab-exams" class="nav-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl font-bold text-xs whitespace-nowrap shrink-0 border transition-all bg-white text-slate-800 border-slate-200/90 hover:bg-slate-100 hover:border-slate-300 hover:text-[#0a1124]">
                         <i class="fa-solid fa-file-circle-check text-emerald-600"></i>
                         <span>الامتحانات</span>
-                        <span id="badge-exams-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-emerald-100 text-emerald-800">0</span>
+                        <span id="badge-exams-count" class="px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-emerald-100 text-emerald-800">0</span>
                     </button>
-                    <button type="button" onclick="switchMainTab('alerts')" id="nav-tab-alerts" class="nav-btn flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100">
+                    <button type="button" onclick="switchMainTab('alerts')" id="nav-tab-alerts" class="nav-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl font-bold text-xs whitespace-nowrap shrink-0 border transition-all bg-white text-slate-800 border-slate-200/90 hover:bg-slate-100 hover:border-slate-300 hover:text-[#0a1124]">
                         <i class="fa-solid fa-bell text-amber-500"></i>
                         <span>التنبيهات</span>
-                        <span id="badge-alerts-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-amber-100 text-amber-800">0</span>
+                        <span id="badge-alerts-count" class="px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-amber-100 text-amber-900">0</span>
                     </button>
-                    <button type="button" onclick="switchMainTab('parents')" id="nav-tab-parents" class="nav-btn hidden flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100">
+                    <button type="button" onclick="switchMainTab('parents')" id="nav-tab-parents" class="nav-btn hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl font-bold text-xs whitespace-nowrap shrink-0 border transition-all bg-white text-slate-800 border-slate-200/90 hover:bg-slate-100 hover:border-slate-300 hover:text-[#0a1124]">
                         <i class="fa-solid fa-chart-line text-emerald-600"></i>
                         <span>تقارير أولياء الأمور</span>
                     </button>
-                    <button type="button" onclick="switchMainTab('approvals')" id="nav-tab-approvals" class="nav-btn teacher-only hidden flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100">
+                    <button type="button" onclick="switchMainTab('approvals')" id="nav-tab-approvals" class="nav-btn teacher-only hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl font-bold text-xs whitespace-nowrap shrink-0 border transition-all bg-white text-slate-800 border-slate-200/90 hover:bg-slate-100 hover:border-slate-300 hover:text-[#0a1124]">
                         <i class="fa-solid fa-user-check text-amber-600"></i>
                         <span>الطلبات والأكواد</span>
                         <span id="badge-approvals-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-rose-600 text-white font-black">0</span>
                     </button>
-                    <button type="button" onclick="switchMainTab('subscriptions')" id="nav-tab-subscriptions" class="nav-btn teacher-only hidden flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100">
+                    <button type="button" onclick="switchMainTab('subscriptions')" id="nav-tab-subscriptions" class="nav-btn teacher-only hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl font-bold text-xs whitespace-nowrap shrink-0 border transition-all bg-white text-slate-800 border-slate-200/90 hover:bg-slate-100 hover:border-slate-300 hover:text-[#0a1124]">
                         <i class="fa-solid fa-crown text-amber-500"></i>
                         <span>الاشتراكات</span>
                         <span id="badge-subs-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-emerald-600 text-white font-black">0</span>
@@ -4685,14 +4704,14 @@
                     : (scope.restricted
                         ? `حساب طالب • ${GRADE_META[scope.grade] || ''} (${formatAllowedSubjectsArabic(scope.subjects)})`
                         : 'حساب طالب');
-                badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200';
+                badge.className = 'inline-flex items-center text-[11px] font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 max-w-full truncate';
                 teacherBanner.classList.add('hidden');
                 applyRolePermissions();
                 if (['parents', 'approvals', 'subscriptions'].includes(state.activeTab)) switchMainTab('curriculum');
                 else switchMainTab(state.activeTab);
             } else if (role === 'parent') {
                 badge.textContent = 'حساب ولي أمر (مربوط بالطالب مباشرة)';
-                badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200';
+                badge.className = 'inline-flex items-center text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 max-w-full truncate';
                 teacherBanner.classList.add('hidden');
                 if (state.currentUser.studentCode) {
                     state.activeStudentCode = state.currentUser.studentCode;
@@ -4703,7 +4722,7 @@
                 switchMainTab('parents');
             } else if (role === 'teacher') {
                 badge.textContent = 'الأدمن: MISS/ NERMEEN SAAD';
-                badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300';
+                badge.className = 'inline-flex items-center text-[11px] font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 max-w-full truncate';
                 teacherBanner.classList.remove('hidden');
                 applyRolePermissions();
                 switchMainTab(state.activeTab);
@@ -4727,10 +4746,10 @@
                     (state.role === 'parent' && t !== 'parents') ||
                     (state.role === 'student' && ['parents', 'approvals', 'subscriptions'].includes(t));
                 if (t === tab && !isHiddenByRole) {
-                    btn.className = 'nav-btn flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs whitespace-nowrap transition-all bg-[#0a1124] text-[#f3d796] shadow-sm';
+                    btn.className = 'nav-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl font-extrabold text-xs whitespace-nowrap shrink-0 border transition-all bg-[#0a1124] text-[#f3d796] border-[#0a1124] shadow-sm';
                     view.classList.remove('hidden');
                 } else {
-                    btn.className = `nav-btn ${isHiddenByRole ? 'hidden' : 'flex'} items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100`;
+                    btn.className = `nav-btn ${isHiddenByRole ? 'hidden' : 'flex'} items-center gap-1.5 px-2.5 py-1.5 rounded-xl font-bold text-xs whitespace-nowrap shrink-0 border transition-all bg-white text-slate-800 border-slate-200/90 hover:bg-slate-100 hover:border-slate-300 hover:text-[#0a1124]`;
                     view.classList.add('hidden');
                 }
             });
