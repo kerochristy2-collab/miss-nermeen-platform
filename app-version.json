@@ -6,6 +6,6 @@
   "apkUrl": "https://kerochristy2-collab.github.io/miss-nermeen-platform/miss-nermeen-secure-app.apk",
   "externalFallbackApkUrl": "https://github.com/kerochristy2-collab/miss-nermeen-platform/raw/main/miss-nermeen-secure-app.apk",
   "forceUpdate": true,
-  "webVersion": "7.3",
-  "releaseNotes": "تفعيل التحديث المباشر على نفس النسخة داخل التطبيق بدون إعادة تحميل، وإيقاف الإصدارات القديمة تلقائياً لحين التحديث."
+  "webVersion": "7.4",
+  "releaseNotes": "تخفيف العلامة المائية لتكون مريحة للعين مع تقوية حماية منع السكرين شوت والتسجيل على اللابتوب والموبايل."
 }

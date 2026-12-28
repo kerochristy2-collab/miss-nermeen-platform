@@ -16,7 +16,7 @@
   const LS_V71_RECOVERY_KEY = 'miss_nermeen_v71_tamper_reset_done';
   const LS_LOCAL_DEVICE_ID_KEY = 'miss_nermeen_local_device_id_v1';
   const LS_LOCAL_SESSION_KEY = 'miss_nermeen_local_session_v1';
-  const CURRENT_WEB_VERSION = '7.3';
+  const CURRENT_WEB_VERSION = '7.4';
   const DEFAULT_MIN_ANDROID_VERSION_CODE = 4;
   const DEFAULT_MIN_ANDROID_VERSION_NAME = '1.0.3';
   const DEFAULT_EXTERNAL_FALLBACK_APK_URL = 'https://github.com/kerochristy2-collab/miss-nermeen-platform/raw/main/miss-nermeen-secure-app.apk';
@@ -42,7 +42,8 @@
     maxDesktopDevicesPerStudent: 1,
     enforceSingleActiveSession: true,
     maxSessionSwitchesPerHour: 4,
-    watermarkOpacity: 0.24,
+    watermarkOpacity: 0.07,
+    watermarkProfileVersion: 2,
     maxStrikesBeforeLock: 5,
     exemptTeacherAdmin: true
   };
@@ -66,14 +67,18 @@
   let roamTimer = null;
   let clockTimer = null;
   let watchdogTimer = null;
+  let focusPollTimer = null;
   let instantCurtainTimer = null;
   let blurCheckTimer = null;
   let mutationObserver = null;
   let nativePrintFn = null;
+  let filePickerGraceUntil = 0;
+  let lastMetaKeyAt = 0;
 
   const sessionStamp = Math.random().toString(36).slice(2, 8).toUpperCase();
   const activeStages = new Map(); // wrapperId -> { title, roamTimer, clockTimer }
 
+  const isMacPlatform = /macintosh|mac os x|macintel/i.test(navigator.userAgent || navigator.platform || '');
   const isTouchDevice = Boolean(
     ('ontouchstart' in window) ||
     (navigator.maxTouchPoints && navigator.maxTouchPoints > 0)
@@ -96,7 +101,15 @@
     if (!stateObj.securityConfig || typeof stateObj.securityConfig !== 'object') {
       stateObj.securityConfig = Object.assign({}, DEFAULT_SECURITY_CONFIG);
     } else {
+      const prevProfileVer = Number(stateObj.securityConfig.watermarkProfileVersion || 0);
       stateObj.securityConfig = Object.assign({}, DEFAULT_SECURITY_CONFIG, stateObj.securityConfig);
+      // One-time migration from legacy harsh watermark opacity (0.24) to eye-friendly default (0.07)
+      if (prevProfileVer < 2) {
+        if (Number(stateObj.securityConfig.watermarkOpacity || 0) >= 0.16) {
+          stateObj.securityConfig.watermarkOpacity = DEFAULT_SECURITY_CONFIG.watermarkOpacity;
+        }
+        stateObj.securityConfig.watermarkProfileVersion = 2;
+      }
     }
     if (!Array.isArray(stateObj.securityViolations)) {
       stateObj.securityViolations = [];
@@ -150,6 +163,9 @@
       if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet|Silk|Kindle|HarmonyOS/i.test(ua)) {
         return true;
       }
+      if (navigator.userAgentData && navigator.userAgentData.mobile === true) {
+        return true;
+      }
       if (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1) {
         return true;
       }
@@ -157,8 +173,13 @@
         (window.screen && window.screen.width) || 9999,
         (window.screen && window.screen.height) || 9999
       );
-      if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && minScreen <= 1024) {
-        return true;
+      if (window.matchMedia) {
+        if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
+          return true;
+        }
+        if (window.matchMedia('(pointer: coarse)').matches && minScreen <= 1024) {
+          return true;
+        }
       }
     } catch (e) {}
     return false;
@@ -924,43 +945,36 @@
     const cfg = getConfig();
     const id = getIdentity();
     const dateMinute = formatTimestampDateTime();
-    const opacity = Math.min(0.45, Math.max(0.08, Number(cfg.watermarkOpacity || 0.24)));
-    const key = `${id.name}|${id.code}|${dateMinute}|${opacity}|${sessionStamp}`;
+    const opacity = Math.min(0.25, Math.max(0.03, Number(cfg.watermarkOpacity != null ? cfg.watermarkOpacity : 0.07)));
+    const key = `${id.name}|${id.code}|${dateMinute}|${opacity.toFixed(3)}|${sessionStamp}`;
     if (!forceRefresh && key === lastWatermarkKey && lastWatermarkDataUrl) {
       return lastWatermarkDataUrl;
     }
 
     const canvas = document.createElement('canvas');
-    canvas.width = 300;
-    canvas.height = 185;
+    canvas.width = 500;
+    canvas.height = 310;
     const ctx = canvas.getContext('2d');
     if (!ctx) return '';
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.save();
     ctx.translate(canvas.width / 2, canvas.height / 2);
-    ctx.rotate((-28 * Math.PI) / 180);
+    ctx.rotate((-24 * Math.PI) / 180);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    // Strong dual-contrast strokes so forensic watermark remains clearly legible over both light PDFs and dark videos
-    ctx.font = 'bold 14px Cairo, Tajawal, sans-serif';
-    ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.65, opacity * 1.65)})`;
-    ctx.lineWidth = 2.4;
-    ctx.strokeText(`${id.name} • ${id.code}`, 0, -20);
-    ctx.fillStyle = `rgba(185, 28, 28, ${Math.min(0.55, opacity * 1.15)})`;
-    ctx.fillText(`${id.name} • ${id.code}`, 0, -20);
+    // Gentle neutral forensic watermark: comfortable on the eyes across both light PDFs and dark videos
+    ctx.font = '600 12px Cairo, Tajawal, sans-serif';
+    ctx.strokeStyle = `rgba(15, 23, 42, ${Math.min(0.14, opacity * 0.45)})`;
+    ctx.lineWidth = 0.8;
+    ctx.strokeText(`${id.name} • ${id.code}`, 0, -10);
+    ctx.fillStyle = `rgba(148, 163, 184, ${Math.min(0.28, opacity * 1.15)})`;
+    ctx.fillText(`${id.name} • ${id.code}`, 0, -10);
 
-    ctx.font = 'bold 11px Cairo, Tajawal, sans-serif';
-    ctx.strokeStyle = `rgba(0, 0, 0, ${Math.min(0.48, opacity * 1.35)})`;
-    ctx.lineWidth = 1.8;
-    ctx.strokeText('MISS/ NERMEEN SAAD • حقوق ملكية محمية', 0, 4);
-    ctx.fillStyle = `rgba(245, 158, 11, ${Math.min(0.52, opacity * 1.6)})`;
-    ctx.fillText('MISS/ NERMEEN SAAD • حقوق ملكية محمية', 0, 4);
-
-    ctx.font = 'bold 10px monospace';
-    ctx.fillStyle = `rgba(100, 116, 139, ${Math.min(0.55, opacity * 1.5)})`;
-    ctx.fillText(`${dateMinute} • ID:${sessionStamp}`, 0, 26);
+    ctx.font = '500 10px Cairo, Tajawal, sans-serif';
+    ctx.fillStyle = `rgba(148, 163, 184, ${Math.min(0.22, opacity * 0.85)})`;
+    ctx.fillText(`MISS/ NERMEEN SAAD • ${dateMinute} • ${sessionStamp}`, 0, 10);
 
     ctx.restore();
     try {
@@ -970,6 +984,22 @@
       lastWatermarkDataUrl = '';
     }
     return lastWatermarkDataUrl;
+  }
+
+  function pickCalmRoamCoords() {
+    const zones = [
+      { top: 10, left: 6 },
+      { top: 10, left: 58 },
+      { top: 84, left: 6 },
+      { top: 84, left: 58 },
+      { top: 46, left: 4 },
+      { top: 46, left: 62 }
+    ];
+    const z = zones[Math.floor(Math.random() * zones.length)];
+    return {
+      top: Math.max(6, Math.min(88, z.top + Math.floor(Math.random() * 6) - 2)),
+      left: Math.max(3, Math.min(68, z.left + Math.floor(Math.random() * 8) - 2))
+    };
   }
 
   function ensureShieldDomElements() {
@@ -1029,6 +1059,8 @@
     const cfg = getConfig();
     const exempt = isAdminExempt();
     const showWm = !exempt && cfg.dynamicWatermark !== false;
+    const opacity = Math.min(0.25, Math.max(0.03, Number(cfg.watermarkOpacity != null ? cfg.watermarkOpacity : 0.07)));
+    const badgeOpacity = Math.min(0.65, Math.max(0.28, opacity * 4.5));
 
     const globalLayer = document.getElementById('ip-global-watermark-layer');
     const roamBadge = document.getElementById('ip-roaming-watermark');
@@ -1054,8 +1086,9 @@
           const id = getIdentity();
           roamBadge.style.display = 'inline-flex';
           roamBadge.style.visibility = 'visible';
-          roamBadge.className = 'fixed pointer-events-none select-none z-[9991] items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/65 text-amber-300 border border-amber-400/35 font-mono text-[10px] font-bold shadow-lg backdrop-blur-sm transition-all duration-700';
-          roamBadge.innerHTML = `<i class="fa-solid fa-shield-halved text-rose-400"></i><span>${escapeHtml(id.name)} | ${escapeHtml(id.code)} | <span class="ip-live-clock">${formatTimestampClock()}</span></span>`;
+          roamBadge.style.opacity = badgeOpacity.toFixed(2);
+          roamBadge.className = 'fixed pointer-events-none select-none z-[9991] items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/30 text-slate-300/80 border border-slate-400/20 font-mono text-[9px] font-semibold backdrop-blur-[1px] transition-all duration-1000';
+          roamBadge.innerHTML = `<i class="fa-solid fa-shield-halved text-slate-400/75 text-[8px]"></i><span>${escapeHtml(id.name)} | ${escapeHtml(id.code)} | <span class="ip-live-clock">${formatTimestampClock()}</span></span>`;
         } else {
           roamBadge.style.display = 'none';
         }
@@ -1068,12 +1101,11 @@
   function moveGlobalRoamBadge() {
     const roamBadge = document.getElementById('ip-roaming-watermark');
     if (!roamBadge || isAdminExempt() || getConfig().dynamicWatermark === false) return;
-    const topPct = 14 + Math.floor(Math.random() * 64);
-    const leftPct = 6 + Math.floor(Math.random() * 54);
+    const pos = pickCalmRoamCoords();
     isInternalDomUpdate = true;
     try {
-      roamBadge.style.top = `${topPct}%`;
-      roamBadge.style.left = `${leftPct}%`;
+      roamBadge.style.top = `${pos.top}%`;
+      roamBadge.style.left = `${pos.left}%`;
     } finally {
       isInternalDomUpdate = false;
     }
@@ -1091,6 +1123,8 @@
     const exempt = isAdminExempt();
     const id = getIdentity();
     const dataUrl = generateWatermarkDataUrl(true);
+    const opacity = Math.min(0.25, Math.max(0.03, Number(cfg.watermarkOpacity != null ? cfg.watermarkOpacity : 0.07)));
+    const badgeOpacity = Math.min(0.65, Math.max(0.28, opacity * 4.5));
 
     isInternalDomUpdate = true;
     try {
@@ -1109,6 +1143,7 @@
       stageEl.appendChild(stageBlackout);
 
       if (!exempt && cfg.dynamicWatermark !== false) {
+        // Stage-scoped tile & badge render ONLY in fullscreen via CSS to avoid double-overlapping with the global layer
         const tileLayer = document.createElement('div');
         tileLayer.className = 'ip-stage-tile-wm';
         tileLayer.setAttribute('aria-hidden', 'true');
@@ -1129,17 +1164,18 @@
         roamPill.setAttribute('aria-hidden', 'true');
         roamPill.style.cssText = [
           'position:absolute',
-          'top:16%',
-          'left:12%',
+          'top:8%',
+          'left:6%',
           'pointer-events:none',
           'z-index:28',
+          `opacity:${badgeOpacity.toFixed(2)}`,
           'user-select:none',
           '-webkit-user-select:none',
-          'transition:top 0.8s ease,left 0.8s ease'
+          'transition:top 1s ease,left 1s ease'
         ].join(';');
         roamPill.innerHTML = `
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/75 border border-amber-400/40 text-amber-300 font-mono text-[10px] font-extrabold shadow-md">
-            <i class="fa-solid fa-lock text-rose-400"></i>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/35 border border-slate-400/20 text-slate-300/80 font-mono text-[9px] font-semibold">
+            <i class="fa-solid fa-lock text-slate-400/75 text-[8px]"></i>
             <span>${escapeHtml(id.name)} | ${escapeHtml(id.code)} | <span class="ip-stage-clock">${formatTimestampClock()}</span> | ${sessionStamp}</span>
           </span>
         `;
@@ -1147,14 +1183,15 @@
 
         const stageRoamTimer = setInterval(() => {
           if (!roamPill.isConnected || isAdminExempt()) return;
+          const pos = pickCalmRoamCoords();
           isInternalDomUpdate = true;
           try {
-            roamPill.style.top = `${12 + Math.floor(Math.random() * 66)}%`;
-            roamPill.style.left = `${8 + Math.floor(Math.random() * 52)}%`;
+            roamPill.style.top = `${pos.top}%`;
+            roamPill.style.left = `${pos.left}%`;
           } finally {
             isInternalDomUpdate = false;
           }
-        }, 4500);
+        }, 9000);
 
         const stageClockTimer = setInterval(() => {
           const clk = roamPill.querySelector('.ip-stage-clock');
@@ -1756,7 +1793,8 @@
       }
     }
 
-    // Check active modal stages
+    // Check active modal stages (tile & roam stage layers render only during protected fullscreen to avoid double-overlap)
+    const activeFsEl = document.fullscreenElement || document.webkitFullscreenElement;
     activeStages.forEach((info, wrapperId) => {
       const stageEl = document.getElementById(wrapperId);
       if (!stageEl || !stageEl.isConnected || stageEl.dataset.ipStageAttached !== '1') return;
@@ -1767,7 +1805,7 @@
         const roam = stageEl.querySelector('.ip-stage-roam-wm');
         if (!tile || !roam) {
           tampered = true;
-        } else {
+        } else if (activeFsEl === stageEl) {
           const tcs = window.getComputedStyle(tile);
           const mcs = window.getComputedStyle(roam);
           if (tcs.display === 'none' || tcs.visibility === 'hidden' || Number(tcs.opacity) < 0.05) {
@@ -1801,7 +1839,67 @@
         hardStrike: true,
         contentTitle: getCurrentActiveContentTitle()
       });
+      return;
     }
+
+    // Active Picture-in-Picture watchdog
+    if (document.pictureInPictureElement) {
+      if (document.exitPictureInPicture) {
+        document.exitPictureInPicture().catch(() => {});
+      }
+      activateBlackout({
+        code: 'PIP_ATTEMPT',
+        title: 'وضع صورة داخل صورة (PiP) محظور',
+        detail: 'ممنوع فصل نافذة الفيديو عن المشغل المحمي بالعلامة المائية.',
+        hardStrike: true,
+        contentTitle: getCurrentActiveContentTitle()
+      });
+      return;
+    }
+
+    // Detect active screen-recording / screenshot browser extension overlays injected into the page
+    if (cfg.blockScreenCaptureApi !== false && !blackoutActive) {
+      const activeExtNode = detectActiveCaptureExtensionOverlay();
+      if (activeExtNode) {
+        enableInstantCurtain();
+        activateBlackout({
+          code: 'CAPTURE_EXTENSION_ACTIVE',
+          title: 'تم رصد أداة أو إضافة تصوير/تسجيل شاشة نشطة',
+          detail: 'يرجى إغلاق أو تعطيل إضافات التصوير وتسجيل الشاشة في المتصفح (مثل Loom / Screencastify / Awesome Screenshot / Nimbus) ثم إعادة المحاولة.',
+          hardStrike: false,
+          record: true,
+          contentTitle: getCurrentActiveContentTitle()
+        });
+      }
+    }
+  }
+
+  function detectActiveCaptureExtensionOverlay() {
+    try {
+      const selectors = [
+        '#nsc_capture_canvas',
+        '[id*="awesome-screenshot"]',
+        '[class*="awesome-screenshot"]',
+        '[id*="nimbus-screenshot"]',
+        '[id*="screencastify"]',
+        '[id*="screenity"]',
+        '[id*="gofullpage"]',
+        '[id*="fireshot"]',
+        '[id*="screen-recorder-overlay"]',
+        'loom-record-controls',
+        '[data-loom-recording="true"]'
+      ];
+      for (let i = 0; i < selectors.length; i += 1) {
+        const el = document.querySelector(selectors[i]);
+        if (!el) continue;
+        const cs = window.getComputedStyle(el);
+        const rect = el.getBoundingClientRect();
+        if (cs.display !== 'none' && cs.visibility !== 'hidden' && Number(cs.opacity || 1) > 0.05 && (rect.width > 10 || rect.height > 10)) {
+          return el;
+        }
+      }
+    } catch (e) {}
+    return null;
   }
 
   function hardenMediaAttributes() {
@@ -1826,13 +1924,20 @@
     const code = String(e.code || '');
     const keyCode = e.keyCode || 0;
 
-    // 1. Screenshot key combinations (PrintScreen, Snapshot, Alt+PrintScreen, Win+Shift+S, macOS Cmd+Shift+3/4/5/6, Ctrl+Shift+S)
+    // 1. Screenshot & Screen-Recording key combinations:
+    //    PrintScreen / Snapshot / Alt+PrintScreen / Win+PrintScreen / Win+Shift+S /
+    //    Windows Game Bar & Recorder (Win+G, Win+Alt+R, Win+Alt+G, Win+Alt+PrintScreen) /
+    //    macOS Screenshot & Recorder (Cmd+Shift+3/4/5/6) / Browser Capture (Ctrl+Shift+S/X/E/5)
     const isPrintScreen = key === 'printscreen' || key === 'snapshot' || code === 'PrintScreen' || keyCode === 44;
     const isWinSnip = e.metaKey && e.shiftKey && key === 's';
+    const isWinGameBar = !isMacPlatform && e.metaKey && (
+      key === 'g' ||
+      (e.altKey && (key === 'r' || key === 'g' || isPrintScreen))
+    );
     const isMacShot = e.metaKey && e.shiftKey && ['3', '4', '5', '6'].includes(key);
-    const isCtrlShiftShot = e.ctrlKey && e.shiftKey && key === 's';
+    const isCtrlShiftShot = e.ctrlKey && e.shiftKey && ['s', 'x', 'e', '5'].includes(key);
 
-    if (cfg.blockScreenshots !== false && (isPrintScreen || isWinSnip || isMacShot || isCtrlShiftShot)) {
+    if (cfg.blockScreenshots !== false && (isPrintScreen || isWinSnip || isWinGameBar || isMacShot || isCtrlShiftShot)) {
       enableInstantCurtain();
       e.preventDefault();
       e.stopPropagation();
@@ -1840,25 +1945,36 @@
         navigator.clipboard.writeText('⛔ محتوى محمي بحقوق الملكية الفكرية — منصة MISS/ NERMEEN SAAD — ممنوع التصوير أو النسخ').catch(() => {});
       }
       activateBlackout({
-        code: 'SCREENSHOT_KEY',
-        title: 'تم حظر محاولة التقاط لقطة شاشة (Screenshot)',
-        detail: 'التقاط الصور من المنصة أو الشروحات والملفات محظور نهائياً وتم تسجيل المحاولة بكود الحساب.',
+        code: isWinGameBar ? 'SCREEN_RECORD_KEY' : 'SCREENSHOT_KEY',
+        title: isWinGameBar
+          ? 'تم حظر محاولة تشغيل مسجل الشاشة (Screen Recording)'
+          : 'تم حظر محاولة التقاط لقطة شاشة (Screenshot)',
+        detail: 'التقاط الصور أو تسجيل الفيديو للشاشة محظور نهائياً داخل المنصة وتم تسجيل المحاولة بكود الحساب.',
         hardStrike: true,
         contentTitle: getCurrentActiveContentTitle()
       });
       return;
     }
 
-    // Pre-emptive Meta+Shift (Win+Shift+S / Cmd+Shift+3/4/5) instant curtain before OS intercepts the 3rd key
+    // Pre-emptive 0ms curtain on OS capture modifiers BEFORE the OS intercepts the final key:
+    // - Windows/Linux: pressing Meta (Win key), Meta+Shift, Meta+Alt, or Alt+PrintScreen
+    // - macOS: pressing Cmd+Shift or Cmd+Alt
     if (cfg.blockScreenshots !== false) {
-      if (e.type === 'keydown' && ((e.metaKey && e.shiftKey) || (e.altKey && isPrintScreen))) {
+      const isMetaKey = key === 'meta' || key === 'os' || code === 'MetaLeft' || code === 'MetaRight';
+      const isPreemptiveCombo = (!isMacPlatform && (isMetaKey || e.metaKey)) ||
+        (e.metaKey && (e.shiftKey || e.altKey)) ||
+        (e.altKey && isPrintScreen);
+      if (e.type === 'keydown' && isPreemptiveCombo) {
+        if (isMetaKey || e.metaKey) lastMetaKeyAt = Date.now();
         enableInstantCurtain();
-      } else if (e.type === 'keyup' && document.body && document.body.classList.contains('ip-instant-curtain') && !blackoutActive && !(e.metaKey && e.shiftKey)) {
+      } else if (e.type === 'keyup' && document.body && document.body.classList.contains('ip-instant-curtain') && !blackoutActive && !e.metaKey) {
         if (instantCurtainTimer) clearTimeout(instantCurtainTimer);
         instantCurtainTimer = setTimeout(() => {
           instantCurtainTimer = null;
-          clearInstantCurtain();
-        }, 700);
+          if (document.hasFocus() && !document.hidden) {
+            clearInstantCurtain();
+          }
+        }, 650);
       }
     }
 
@@ -2042,6 +2158,37 @@
         } catch (err2) {}
       }
 
+      if (typeof MediaDevices !== 'undefined' && MediaDevices.prototype && typeof MediaDevices.prototype.getDisplayMedia === 'function') {
+        try {
+          Object.defineProperty(MediaDevices.prototype, 'getDisplayMedia', {
+            configurable: true,
+            value: guardedGetDisplayMedia
+          });
+        } catch (err) {}
+      }
+
+      if (typeof window.CaptureController === 'function') {
+        const NativeCaptureController = window.CaptureController;
+        try {
+          window.CaptureController = new Proxy(NativeCaptureController, {
+            construct(target, args, newTarget) {
+              if (!isAdminExempt() && getConfig().blockScreenCaptureApi !== false) {
+                enableInstantCurtain();
+                activateBlackout({
+                  code: 'SCREEN_CAPTURE_API',
+                  title: 'تم حظر محاولة تسجيل الشاشة',
+                  detail: 'واجهة التحكم بتسجيل الشاشة معطلة نهائياً على المنصة.',
+                  hardStrike: true,
+                  contentTitle: getCurrentActiveContentTitle()
+                });
+                throw new DOMException('Screen recording is permanently disabled on this platform.', 'NotAllowedError');
+              }
+              return Reflect.construct(target, args, newTarget);
+            }
+          });
+        } catch (err) {}
+      }
+
       if (typeof navigator.getDisplayMedia === 'function') {
         try {
           navigator.getDisplayMedia = guardedGetDisplayMedia;
@@ -2110,6 +2257,23 @@
     if (typeof HTMLVideoElement !== 'undefined') {
       guardCaptureStreamMethod(HTMLVideoElement, 'captureStream');
       guardCaptureStreamMethod(HTMLVideoElement, 'mozCaptureStream');
+      if (HTMLVideoElement.prototype && typeof HTMLVideoElement.prototype.requestPictureInPicture === 'function') {
+        const origReqPiP = HTMLVideoElement.prototype.requestPictureInPicture;
+        HTMLVideoElement.prototype.requestPictureInPicture = function () {
+          if (!isAdminExempt()) {
+            enableInstantCurtain();
+            activateBlackout({
+              code: 'PIP_ATTEMPT',
+              title: 'وضع صورة داخل صورة (PiP) محظور',
+              detail: 'ممنوع فصل نافذة الفيديو عن المشغل المحمي بالعلامة المائية.',
+              hardStrike: true,
+              contentTitle: getCurrentActiveContentTitle()
+            });
+            return Promise.reject(new DOMException('Picture-in-Picture is disabled on protected platform.', 'NotAllowedError'));
+          }
+          return origReqPiP.apply(this, arguments);
+        };
+      }
     }
     if (typeof HTMLCanvasElement !== 'undefined') {
       guardCaptureStreamMethod(HTMLCanvasElement, 'captureStream');
@@ -2169,6 +2333,31 @@
     document.addEventListener('fullscreenchange', onFullscreenChange);
     document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 
+    // Allow legitimate file upload dialogs (e.g. InstaPay receipt or PDF exam submission) without false blur blackout
+    document.addEventListener('click', (e) => {
+      const target = e.target;
+      if (!target || typeof target.closest !== 'function') return;
+      if (!isProtectedViewerOpen()) {
+        const fileInput = target.closest('input[type="file"]');
+        const fileLabel = target.closest('label[for]');
+        let pointsToFile = Boolean(fileInput);
+        if (!pointsToFile && fileLabel) {
+          const forEl = document.getElementById(fileLabel.getAttribute('for') || '');
+          pointsToFile = Boolean(forEl && forEl.tagName === 'INPUT' && forEl.type === 'file');
+        }
+        if (pointsToFile) {
+          filePickerGraceUntil = Date.now() + 25000;
+        }
+      }
+    }, true);
+
+    const isFilePickerAllowedNow = () => {
+      if (isProtectedViewerOpen()) return false;
+      if (filePickerGraceUntil && Date.now() < filePickerGraceUntil) return true;
+      const curActive = document.activeElement;
+      return Boolean(curActive && curActive.tagName === 'INPUT' && curActive.type === 'file');
+    };
+
     // Focus loss & tab switch blackout (0ms synchronous curtain, Iframe-safe + file-picker safe)
     document.addEventListener('visibilitychange', () => {
       if (isAdminExempt() || getConfig().blurOnFocusLoss === false) return;
@@ -2201,21 +2390,31 @@
 
     window.addEventListener('blur', () => {
       if (isAdminExempt() || getConfig().blurOnFocusLoss === false) return;
-      const curActive = document.activeElement;
-      if (
-        !isProtectedViewerOpen() &&
-        curActive &&
-        curActive.tagName === 'INPUT' &&
-        curActive.type === 'file'
-      ) {
-        return;
-      }
+      if (isFilePickerAllowedNow()) return;
+
       enableInstantCurtain();
       if (blurCheckTimer) clearTimeout(blurCheckTimer);
       blurCheckTimer = setTimeout(() => {
         blurCheckTimer = null;
         if (isAdminExempt() || getConfig().blurOnFocusLoss === false) {
           clearInstantCurtain();
+          return;
+        }
+        // Check top-level document focus FIRST: document.hasFocus() stays true when clicking
+        // inside a child video/PDF iframe, and turns false immediately when switching to an
+        // external app (Snipping Tool, OBS, taskbar, extension popup, or another window).
+        if (!document.hasFocus() || document.hidden) {
+          const recentMeta = lastMetaKeyAt && (Date.now() - lastMetaKeyAt) < 1800;
+          activateBlackout({
+            code: recentMeta ? 'OS_CAPTURE_OVERLAY' : 'WINDOW_BLUR',
+            title: recentMeta
+              ? 'تم حجب المحتوى للاشتباه بأداة تصوير/تسجيل على النظام'
+              : 'تم تعتيم الشاشة لحماية المحتوى عند فقدان التركيز',
+            detail: 'تم حجب المحتوى تلقائياً لانتقال التركيز خارج المنصة (حماية ضد أدوات القص والتصوير والتسجيل الخارجية).',
+            hardStrike: false,
+            record: recentMeta,
+            contentTitle: getCurrentActiveContentTitle()
+          });
           return;
         }
         const ae = document.activeElement;
@@ -2225,26 +2424,16 @@
           ae.closest('#modal-video-player, #modal-pdf-viewer') &&
           !document.hidden
         ) {
-          // User clicked inside our own authorized video/PDF viewer iframe
+          // User clicked inside our own authorized video/PDF viewer iframe while window still has OS focus
           clearInstantCurtain();
           return;
         }
-        if (!document.hasFocus() || document.hidden) {
-          activateBlackout({
-            code: 'WINDOW_BLUR',
-            title: 'تم تعتيم الشاشة لحماية المحتوى عند فقدان التركيز',
-            detail: 'تم حجب المحتوى تلقائياً لانتقال التركيز خارج المنصة (حماية ضد أدوات القص والتصوير الخارجية).',
-            hardStrike: false,
-            record: false,
-            contentTitle: getCurrentActiveContentTitle()
-          });
-        } else {
-          clearInstantCurtain();
-        }
-      }, 18);
+        clearInstantCurtain();
+      }, 24);
     });
 
     window.addEventListener('focus', () => {
+      filePickerGraceUntil = 0;
       if (!blackoutActive && document.hasFocus() && !document.hidden) {
         clearInstantCurtain();
       }
@@ -2294,7 +2483,7 @@
 
   function startWatchdogs() {
     if (roamTimer) clearInterval(roamTimer);
-    roamTimer = setInterval(moveGlobalRoamBadge, 4500);
+    roamTimer = setInterval(moveGlobalRoamBadge, 9000);
 
     if (clockTimer) clearInterval(clockTimer);
     clockTimer = setInterval(() => {
@@ -2314,6 +2503,27 @@
         }
       }
     }, 1000);
+
+    // Fast focus-loss polling: catches switching to OBS / Snipping Tool / browser extensions
+    // even when keyboard/mouse focus was inside a cross-origin video or PDF iframe
+    if (focusPollTimer) clearInterval(focusPollTimer);
+    focusPollTimer = setInterval(() => {
+      if (isAdminExempt() || blackoutActive || getConfig().blurOnFocusLoss === false) return;
+      if (filePickerGraceUntil && Date.now() < filePickerGraceUntil && !isProtectedViewerOpen()) return;
+      const curActive = document.activeElement;
+      if (!isProtectedViewerOpen() && curActive && curActive.tagName === 'INPUT' && curActive.type === 'file') return;
+      if (document.hidden || !document.hasFocus()) {
+        enableInstantCurtain();
+        activateBlackout({
+          code: document.hidden ? 'TAB_HIDDEN' : 'WINDOW_BLUR',
+          title: 'تم تعتيم الشاشة لحماية المحتوى عند فقدان التركيز',
+          detail: 'تم حجب المحتوى تلقائياً لانتقال التركيز خارج المنصة (حماية ضد أدوات القص والتصوير والتسجيل الخارجية).',
+          hardStrike: false,
+          record: false,
+          contentTitle: getCurrentActiveContentTitle()
+        });
+      }
+    }, 250);
 
     if (watchdogTimer) clearInterval(watchdogTimer);
     watchdogTimer = setInterval(() => {

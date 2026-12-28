@@ -349,6 +349,18 @@
             height: 100% !important;
             max-height: 100vh !important;
         }
+        .ip-protected-stage .ip-stage-tile-wm,
+        .ip-protected-stage .ip-stage-roam-wm {
+            display: none;
+        }
+        .ip-protected-stage:fullscreen .ip-stage-tile-wm,
+        .ip-protected-stage:-webkit-full-screen .ip-stage-tile-wm {
+            display: block !important;
+        }
+        .ip-protected-stage:fullscreen .ip-stage-roam-wm,
+        .ip-protected-stage:-webkit-full-screen .ip-stage-roam-wm {
+            display: inline-flex !important;
+        }
         .ip-stage-blackout-cover {
             display: none;
             position: absolute;
@@ -2638,9 +2650,12 @@
                             <input type="checkbox" id="sec-cfg-requireMobileApp" class="w-4 h-4 accent-rose-600">
                             <span>إلزام الزوار والطلاب المسجلين بفتح المنصة من تطبيق الأندرويد المحمي (FLAG_SECURE) فقط — ومنع متصفحات الموبايل بالكامل</span>
                         </label>
-                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white border border-slate-200 cursor-pointer sm:col-span-2">
-                            <input type="checkbox" id="sec-cfg-blockDesktop" class="w-4 h-4 accent-rose-600">
-                            <span>قفل متصفحات الكمبيوتر أيضاً على الطلاب والزوار (قصر الدخول على تطبيق الأندرويد والأدمن فقط)</span>
+                        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-white border border-slate-200 cursor-pointer sm:col-span-2">
+                            <input type="checkbox" id="sec-cfg-blockDesktop" class="w-4 h-4 mt-0.5 accent-rose-600 shrink-0">
+                            <span>
+                                <span class="block">قفل متصفحات الكمبيوتر/اللابتوب أيضاً على الطلاب والزوار (قصر الدخول على تطبيق الأندرويد المحمي والأدمن فقط)</span>
+                                <span class="block text-[10px] font-semibold text-slate-500 mt-0.5">مهم: متصفحات الكمبيوتر لا تستطيع منع برامج تسجيل الشاشة الخارجية (مثل OBS أو Snipping Tool) بنسبة 100%؛ فعّل هذا الخيار إذا أردت حصر الطلاب في تطبيق الأندرويد المحمي بـ FLAG_SECURE فقط.</span>
+                            </span>
                         </label>
                         <label class="flex items-center gap-2.5 p-3 rounded-xl bg-emerald-50/80 border border-emerald-300 cursor-pointer">
                             <input type="checkbox" id="sec-cfg-enforceDeviceBinding" class="w-4 h-4 accent-emerald-600">
@@ -2650,6 +2665,21 @@
                             <input type="checkbox" id="sec-cfg-singleActiveSession" class="w-4 h-4 accent-indigo-600">
                             <span>منع الفتح المتزامن (طرد الجهاز الآخر فوراً عند فتح نفس الحساب)</span>
                         </label>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-2">
+                        <div class="flex items-center justify-between text-xs font-extrabold text-slate-800">
+                            <label for="sec-cfg-watermarkOpacity" class="flex items-center gap-1.5">
+                                <i class="fa-solid fa-eye text-indigo-600"></i>
+                                <span>شفافية العلامة المائية (كلما قلت كانت أريح للعين):</span>
+                            </label>
+                            <span id="sec-cfg-watermarkOpacity-val" class="font-mono font-black text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-lg border border-indigo-200">7%</span>
+                        </div>
+                        <input type="range" id="sec-cfg-watermarkOpacity" min="3" max="20" step="1" value="7" oninput="const el=document.getElementById('sec-cfg-watermarkOpacity-val'); if(el) el.textContent=this.value+'%';" class="w-full accent-indigo-600 cursor-pointer">
+                        <div class="flex items-center justify-between text-[10px] font-bold text-slate-400">
+                            <span>3% (خفيفة جداً)</span>
+                            <span>7% (مريحة وموصى بها)</span>
+                            <span>20% (واضحة)</span>
+                        </div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                         <div>
@@ -3218,7 +3248,8 @@
                 minAndroidAppVersionCode: 4,
                 minAndroidAppVersionName: '1.0.3',
                 androidExternalFallbackApkUrl: 'https://github.com/kerochristy2-collab/miss-nermeen-platform/raw/main/miss-nermeen-secure-app.apk',
-                watermarkOpacity: 0.24,
+                watermarkOpacity: 0.07,
+                watermarkProfileVersion: 2,
                 maxStrikesBeforeLock: 5,
                 exemptTeacherAdmin: true
             },
@@ -5935,11 +5966,11 @@
             document.getElementById('video-modal-badge').textContent = `${sMeta.name} • ${GRADE_META[v.grade]} ${v.minutes ? `• ${v.minutes} دقيقة` : ''}`;
             document.getElementById('video-modal-title').textContent = v.title;
 
-            const watermarkOverlay = `
-                <div class="pointer-events-none select-none absolute top-3 right-3 z-20 px-2.5 py-1 rounded-lg bg-black/65 text-white/90 font-mono text-[11px] font-bold">
-                    <i class="fa-solid fa-shield-halved ml-1 text-amber-400"></i>${studentWatermark}
+            const watermarkOverlay = !isAdmin ? `
+                <div class="pointer-events-none select-none absolute top-2.5 right-2.5 z-20 px-2 py-0.5 rounded-md bg-black/25 text-white/45 font-mono text-[9px] font-semibold">
+                    <i class="fa-solid fa-shield-halved ml-1 text-slate-300/50 text-[8px]"></i>${studentWatermark}
                 </div>
-            `;
+            ` : '';
 
             const html5GuardAttrs = !isAdmin
                 ? 'playsinline webkit-playsinline controlsList="nodownload noremoteplayback" disablePictureInPicture disableRemotePlayback x-webkit-airplay="deny" oncontextmenu="return false;"'
@@ -8000,6 +8031,12 @@
             const maxSwitchEl = document.getElementById('sec-cfg-maxSwitches');
             if (maxSwitchEl) maxSwitchEl.value = Number(cfg.maxSessionSwitchesPerHour || 4);
 
+            const wmPct = Math.round(Math.min(0.20, Math.max(0.03, Number(cfg.watermarkOpacity != null ? cfg.watermarkOpacity : 0.07))) * 100);
+            const wmRangeEl = document.getElementById('sec-cfg-watermarkOpacity');
+            if (wmRangeEl) wmRangeEl.value = String(wmPct);
+            const wmValEl = document.getElementById('sec-cfg-watermarkOpacity-val');
+            if (wmValEl) wmValEl.textContent = `${wmPct}%`;
+
             const maxEl = document.getElementById('sec-cfg-maxStrikes');
             if (maxEl) maxEl.value = Number(cfg.maxStrikesBeforeLock || 5);
 
@@ -8089,6 +8126,8 @@
             const apkUrlVal = String(document.getElementById('sec-cfg-androidApkUrl')?.value || '').trim() || './miss-nermeen-secure-app.apk';
             const minCodeRaw = parseInt((document.getElementById('sec-cfg-minAppVersionCode') || {}).value || '4', 10);
             const minNameVal = String(document.getElementById('sec-cfg-minAppVersionName')?.value || '').trim() || '1.0.3';
+            const wmPctRaw = parseInt((document.getElementById('sec-cfg-watermarkOpacity') || {}).value || '7', 10);
+            const wmOpacityVal = Math.min(0.20, Math.max(0.03, (isNaN(wmPctRaw) ? 7 : wmPctRaw) / 100));
             state.securityConfig = {
                 ...(state.securityConfig || {}),
                 strictIpLock: getChk('sec-cfg-strictIpLock'),
@@ -8110,6 +8149,8 @@
                 minAndroidAppVersionCode: Math.min(999, Math.max(1, isNaN(minCodeRaw) ? 4 : minCodeRaw)),
                 minAndroidAppVersionName: minNameVal,
                 androidExternalFallbackApkUrl: (state.securityConfig && state.securityConfig.androidExternalFallbackApkUrl) || 'https://github.com/kerochristy2-collab/miss-nermeen-platform/raw/main/miss-nermeen-secure-app.apk',
+                watermarkOpacity: Number(wmOpacityVal.toFixed(2)),
+                watermarkProfileVersion: 2,
                 exemptTeacherAdmin: getChk('sec-cfg-exemptAdmin'),
                 maxStrikesBeforeLock: Math.min(25, Math.max(1, isNaN(maxStrikesRaw) ? 5 : maxStrikesRaw))
             };
